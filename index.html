@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071419"><title>DONXY</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="symbols" aria-hidden="true"><defs>
+  <symbol id="mark" viewBox="0 0 36 36"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 16c4-9 12-13 22-11 7 2 11 7 10 13-1 8-12 12-23 11"/><path d="M2 21c4-8 10-13 18-13 6 0 11 3 11 8 0 7-11 12-21 10"/><path d="M4 25c5-8 10-14 16-14 5 0 8 2 8 5 0 5-10 10-18 8"/><path d="M8 26c4-7 8-12 12-12 3 0 5 1 5 3 0 3-6 6-12 6"/></g></symbol>
+  <symbol id="audio" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6m0-6-5 6"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 4h12q3 0 3 3v13H7q-3 0-3-3zM4 16q1-2 4-2h11M8 7h7"/></symbol>
+  <symbol id="dive" viewBox="0 0 24 24"><path d="M11 2v12m-4-4 4 4 4-4M2 17q3-2 6 0t6 0 7 0M2 21q3-2 6 0t6 0 7 0"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0z"/><circle cx="12" cy="10" r="2"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3"/></symbol>
+</defs></svg>
+<main id="app">
+  <section id="splash" aria-labelledby="title">
+    <div class="title-leaf"><h1 id="title">DONXY</h1>
+    <p>By dawn, water from the village well had reached the kitchen steps. It hadn’t rained in twelve days.</p>
+    <p>“I drew a bucket here yesterday,” the miller says. “Today I can hear a river. Will you go down and look?”</p>
+    <div class="difficulty-field"><label for="difficulty">Dive mode</label>
+      <select id="difficulty" aria-describedby="mode-description"></select>
+    </div>
+    <p id="mode-description" aria-live="polite"></p>
+    <button id="play" class="primary"><span>Open field notes</span> &nbsp; →</button></div>
+  </section>
+  <section id="dive-screen" hidden aria-label="Well survey">
+    <canvas id="view" aria-label="First person view"></canvas><div class="mask"></div><div id="stress" aria-hidden="true"></div>
+    <header class="hud-head"><div class="dive-title"><span id="run-number"></span><strong id="objective"></strong></div><div class="hud-actions"><button id="map-btn" class="subtle"><svg><use href="#book"/></svg><span>Sketch <kbd>M</kbd></span></button><button id="pause-btn" class="subtle" aria-label="Pause"><svg><use href="#pause"/></svg></button></div></header>
+    <div class="reticle"></div><div id="callout" hidden></div>
+    <aside id="wrist" class="wrist" hidden aria-label="Dive computer">
+      <div class="wrist-heading"><span>DONXY / DIVE COMPUTER</span><button id="watch-close" aria-label="Close watch">×</button></div>
+      <div class="lcd">
+        <div class="lcd-pressure"><small>Tank · BAR</small><strong id="pressure">185</strong><div class="pressure-track"><i id="pressure-bar"></i></div></div>
+        <div class="lcd-grid"><div><small>Depth · M</small><b id="depth">0.0</b></div><div><small>Ambient · BAR</small><b id="ambient">1.0</b></div><div><small>Dive time</small><b id="run-time">00:00</b></div><div><small>Bearing</small><b id="bearing">N 000°</b></div></div>
+        <div class="lcd-deco"><small id="deco-caption">No-stop time</small><b id="deco-value">—</b><span id="deco-tip">Shallows</span></div>
+      </div>
+    </aside>
+    <div class="equipment"><button id="reel" class="subtle">Reel [R]</button><button id="color" class="subtle">Amber [V]</button><button id="watch-btn" class="subtle"><span>Watch <kbd>Q</kbd></span></button><button id="torch-btn" class="subtle" aria-pressed="true"><span>Lamp <kbd>F</kbd></span></button></div>
+    <button id="interact" hidden></button><div id="notice" role="status" aria-live="polite"></div>
+    <div class="touch-only" id="touch-controls"><div id="stick" aria-label="Swim"><i></i></div><div class="touch-lift"><button id="up">Up</button><button id="down">Down</button></div></div>
+    <div id="control-strip">WASD swim · Drag to look · Space / C rise / descend · Shift kick harder</div>
+  </section>
+  <dialog id="dialog"><div id="sheet"></div></dialog><div id="flash"></div>
+</main>
+<script src="geology.js"></script><script src="world.js"></script><script src="assets/rock-material.js"></script><script src="cave-render.js"></script><script src="fallback.js"></script><script src="dive.js"></script><script src="environment.js"></script><script src="chart.js"></script><script src="journal.js"></script><script src="game.js"></script>
+</body></html>
