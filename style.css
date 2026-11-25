@@ -22,7 +22,14 @@ dialog.with-map{width:min(885px,95vw)}
 
 @media(max-height:650px){#sheet:has(.case-status){padding-block:16px}.case-status~h2{margin:.35em 0}.case-status~.report-photo img{max-height:23vh}.case-status~.page-actions{margin-top:.6rem}.case-status~.case-file{margin:.4rem 0}}
 
-.difficulty-field{display:flex;align-items:center;gap:14px;margin:1.7rem 0 .4rem}
-.difficulty-field label{font:600 .84rem var(--mono)}
-.difficulty-field select{background:#f4f1e7;color:#24342c;border:1px solid #899588;border-radius:3px;padding:.42rem .55rem;font:inherit}
+.site-field,.difficulty-field{display:flex;align-items:center;gap:14px;margin:1.7rem 0 .4rem}
+.site-field label,.difficulty-field label{font:600 .84rem var(--mono)}
+.site-field select,.difficulty-field select{background:#f4f1e7;color:#24342c;border:1px solid #899588;border-radius:3px;padding:.42rem .55rem;font:inherit}
 .title-leaf #mode-description{font:.88rem/1.45 system-ui,sans-serif;color:#45554c;margin:0;max-width:48ch}
+
+.site-field{margin:.3rem 0 1.1rem}
+.site-field label,.difficulty-field label{min-width:5.6rem}
+#splash{place-items:safe center}
+@media(max-height:650px){.title-leaf{padding-block:10px}.title-leaf h1{font-size:clamp(3rem,13vh,5.2rem);margin-bottom:.2em}.difficulty-field{margin-top:1rem}}
+.report-plates{display:flex;gap:.85rem;justify-content:center}.report-plates figure{flex:1;min-width:0}.report-plates img{max-height:32vh}
+@media(max-height:650px){.report-plates img{max-height:23vh}}

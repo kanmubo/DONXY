@@ -17,24 +17,32 @@ window.SurveyJournal=(()=>{
  };
  const btn=(key,label)=>'<button class="outlined" data-act="'+key+'">'+label+'</button>';
  function open(view,d,act){
-  const [title,body]=pages[view];let extra='',buttons='';
+  const site=d.site,paired=site.subjects.length>1;
+  const localPages=site.scene?{
+   unfinished:['Back at the entry','Your field notes are dry. Finish the survey tasks here or return with a fresh reel.'],
+   documented:['Evidence brought back',paired?'The camp has filed the exposures below. Bring back both ash faces and your sketch to finish the survey.':'The photograph is filed. Complete the line survey and bring back your sketch.'],
+   findings:[site.name+' field log','Your hooks, sketch and recovered photographs are filed. A fresh cylinder and reel are ready.'],
+   ...site.pages
+  }:{};
+  const [title,body]=localPages[view]||pages[view];let extra='',buttons='';
   if(view==='brief'||view==='guide'){
-   const gas=d.difficulty==='observer'?'Your cylinder and reel are unlimited. Your watch still tracks depth and required stops.':d.difficulty==='hard'?'Start with '+d.profile.tank+' bar. Survey in stages and save your lines. On the source dive, budget for both the return and the stop.':'Budget a third out, a third back and a third in reserve. From '+d.profile.tank+' bar, plan to turn by about '+Math.ceil(d.profile.tank*2/3)+' bar.';
-   extra='<p><b>Return line</b><br>Aim at the stone rim and press R for your first hook. Underwater, aim at a wall and press R to connect it to the last hook. Place hooks before bends. Aim back at an existing hook to start a branch. V selects the next span’s colour.</p><p><b>'+d.profile.label+' · Gas and reel</b><br>'+gas+' '+(Number.isFinite(d.profile.reel)?d.profile.reel+' m of line per dive. ':'')+'Q opens your watch.</p><p><b>Your slate</b><br>M opens a blank sheet. Trace the passage by hand. Use E for actions, including jumping in, taking a photo and reporting back.</p>';
+   const gas=d.difficulty==='observer'?'Your cylinder and reel are unlimited. Your watch still tracks depth and required stops.':d.difficulty==='hard'?'Start with '+d.profile.tank+' bar. Survey in stages and save your lines. Budget for both the return and the stop.':'Budget a third out, a third back and a third in reserve. From '+d.profile.tank+' bar, plan to turn by about '+Math.ceil(d.profile.tank*2/3)+' bar.';
+   extra='<p><b>Return line</b><br>Aim at the '+site.anchor+' and press R for your first hook. Underwater, aim at a wall and press R to connect it to the last hook. Place hooks before bends. Aim back at an existing hook to start a branch. V selects the next span’s colour.</p><p><b>'+d.profile.label+' · Gas and reel</b><br>'+gas+' '+(Number.isFinite(d.profile.reel)?d.profile.reel+' m of line per dive. ':'')+'Q opens your watch.</p><p><b>Your slate</b><br>M opens a blank sheet. Trace the passage by hand. Use E for actions, including entering the water, taking a photo and reporting back.</p>';
   }
   if(view==='map')extra='<p>'+d.reading+'</p><canvas class="slate" aria-label="Draw your cave sketch"></canvas><div class="notebook-tools">'+btn('undo','Undo stroke')+'</div>';
   if(view==='ending'||view==='documented'){
-   extra='<figure class="report-photo"><img class="field-photo" alt="Your photograph of the river opening"><figcaption>River opening · Photograph recovered at the wellhead</figcaption></figure>';
-   if(view==='ending')extra+='<p class="case-file">Filed with the district surveyor · '+d.dives+' surface report'+(d.dives===1?'':'s')+'</p>';
+   extra='<div class="report-plates">'+site.subjects.filter(s=>paired?d.plates?.[s.id]:d.photo).map(s=>'<figure class="report-photo"><img class="field-photo" data-subject="'+s.id+'" alt="'+s.label+'"><figcaption>'+s.label+'</figcaption></figure>').join('')+'</div>';
+   if(view==='ending')extra+='<p class="case-file">'+site.filed+' · '+d.dives+' surface report'+(d.dives===1?'':'s')+'</p>';
   }
   if(view==='documented'||view==='unfinished'){
-   const tasks=[[d.explored,'Explore beyond the well'],[d.laid,'Secure a return line inside the cave'],[d.notes.some(path=>path.length>=3),'Draw the passage on the slate (M)']];
+   const tasks=[[d.explored,site.scene?'Explore past the entrance':'Explore beyond the well'],[d.laid,'Secure a return line inside the cave'],[d.notes.some(path=>path.length>=3),'Draw the passage on the slate (M)']];
+   if(paired)for(const s of site.subjects)tasks.push([!!d.plates?.[s.id],s.label]);
    extra+='<ul class="survey-tasks">'+tasks.map(([done,label])=>'<li>'+ (done?'✓ Recorded':'Still needed')+' · '+label+'</li>').join('')+'</ul>';
   }
-  const options={brief:[['start','Walk to the well'],['title','Change mode']],guide:[['close','Back']],map:[['close','Stow slate']],pause:[['close','Resume'],['guide','Field notes'],['title','Leave dive']],returnEarly:[['close','Back to water'],['discard','Abandon dive']],ending:[['title','Close casebook'],['start','Free dive']],current:[['start','Retry dive']],failed:[['start','Retry dive']]};
+  const options={brief:[['start',site.start],['title','Change expedition']],guide:[['close','Back']],map:[['close','Stow slate']],pause:[['close','Resume'],['guide','Field notes'],['title','Leave dive']],returnEarly:[['close','Back to water'],['discard','Abandon dive']],ending:[['title','Close casebook'],['start','Free dive']],current:[['start','Retry dive'],['title','Title']],failed:[['start','Retry dive'],['title','Title']]};
   for(const [k,v] of options[view]||[['start','Refill and return'],['title','Title']])buttons+=btn(k,v);
   sheet.innerHTML=(view==='ending'?'<p class="case-status">Survey complete</p>':view==='survey'?'<p class="case-status">First survey complete</p>':'')+'<h2>'+title+'</h2><p class="page-intro">'+body+'</p>'+extra+'<div class="page-actions">'+buttons+'</div>';
-  if((view==='ending'||view==='documented')&&d.photo)sheet.querySelector('img').src=d.photo;
+  for(const img of sheet.querySelectorAll('.field-photo'))img.src=paired?d.plates[img.dataset.subject]:d.photo;
   if(!dialog.open)dialog.showModal();
   let draw;if(view==='map')draw=SurveyChart.mount(sheet.querySelector('canvas'),d.notes,()=>{});
   sheet.onclick=e=>{const k=e.target.closest('[data-act]')?.dataset.act;if(k==='undo'){d.notes.pop();draw();}else if(k)act(k);};

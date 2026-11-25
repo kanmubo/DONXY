@@ -20,15 +20,15 @@
 <main id="app">
   <section id="splash" aria-labelledby="title">
     <div class="title-leaf"><h1 id="title">DONXY</h1>
-    <p>By dawn, water from the village well had reached the kitchen steps. It hadn’t rained in twelve days.</p>
-    <p>“I drew a bucket here yesterday,” the miller says. “Today I can hear a river. Will you go down and look?”</p>
+    <div class="site-field"><label for="site">Dive site</label><select id="site" aria-describedby="site-intro"></select></div>
+    <div id="site-intro" aria-live="polite"><p></p><p></p></div>
     <div class="difficulty-field"><label for="difficulty">Dive mode</label>
       <select id="difficulty" aria-describedby="mode-description"></select>
     </div>
     <p id="mode-description" aria-live="polite"></p>
     <button id="play" class="primary"><span>Open field notes</span> &nbsp; →</button></div>
   </section>
-  <section id="dive-screen" hidden aria-label="Well survey">
+  <section id="dive-screen" hidden aria-label="Dive survey">
     <canvas id="view" aria-label="First person view"></canvas><div class="mask"></div><div id="stress" aria-hidden="true"></div>
     <header class="hud-head"><div class="dive-title"><span id="run-number"></span><strong id="objective"></strong></div><div class="hud-actions"><button id="map-btn" class="subtle"><svg><use href="#book"/></svg><span>Sketch <kbd>M</kbd></span></button><button id="pause-btn" class="subtle" aria-label="Pause"><svg><use href="#pause"/></svg></button></div></header>
     <div class="reticle"></div><div id="callout" hidden></div>
@@ -47,5 +47,5 @@
   </section>
   <dialog id="dialog"><div id="sheet"></div></dialog><div id="flash"></div>
 </main>
-<script src="geology.js"></script><script src="world.js"></script><script src="assets/rock-material.js"></script><script src="cave-render.js"></script><script src="fallback.js"></script><script src="dive.js"></script><script src="environment.js"></script><script src="chart.js"></script><script src="journal.js"></script><script src="game.js"></script>
+<script src="geology.js"></script><script src="world.js"></script><script src="dive-sites.js"></script><script src="site-world.js"></script><script src="site-scenery.js"></script><script src="assets/rock-material.js"></script><script src="cave-render.js"></script><script src="fallback.js"></script><script src="dive.js"></script><script src="environment.js"></script><script src="chart.js"></script><script src="journal.js"></script><script src="game.js"></script>
 </body></html>

@@ -146,19 +146,7 @@ window.SurveyWorld = (() => {
     return {a,b,dx,dy,dz,kind:sectionKind(a.id,b.id),len2:dx*dx+dy*dy+dz*dz,dr:b.r-a.r,stretch:(a.stretch+b.stretch)/2};
   });
   // Sample one continuous rock surface for the mesh, swimming collisions and software view.
-  const grain=new Float32Array(32*32*32);
-  let seed=74913;
-  for(let i=0;i<grain.length;i++){
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0;grain[i]=seed/4294967296;
-  }
-  function rockNoise(x,y,z){
-    const a=Math.floor(x),b=Math.floor(y),c=Math.floor(z);
-    let u=x-a,v=y-b,w=z-c;u*=u*(3-2*u);v*=v*(3-2*v);w*=w*(3-2*w);
-    const i=a&31,j=(a+1)&31,k=(b&31)*32,l=((b+1)&31)*32,m=(c&31)*1024,n=((c+1)&31)*1024;
-    const row=(o)=>grain[i+o]+(grain[j+o]-grain[i+o])*u;
-    const f=row(k+m)*(1-v)+row(l+m)*v,g=row(k+n)*(1-v)+row(l+n)*v;
-    return f+(g-f)*w;
-  }
+  const {rockNoise}=CaveGeology;
   function finishedWall(x,y,z,value,r){
     const pillarDistance=pillarClearance(x,y,z);
     if(pillarDistance<value){value=pillarDistance;r=2.25;}
@@ -233,28 +221,6 @@ window.SurveyWorld = (() => {
     if(cuts)for(const c of cuts)gap=Math.max(gap,.62-Math.hypot(x-c[0],y-c[1],z-c[2]));
     return gap;
   }
-  // Look for opposing rock faces. Grazing one wall in a broad hall is still open water.
-  const sectionAxes=[[0,1,0],[1,0,0],[0,0,1],[.7071,0,.7071],[.7071,0,-.7071],
-    [.45,.893,0],[-.45,.893,0],[0,.893,.45],[0,.893,-.45]];
-  function confined(p){
-    const span=2.9, open=clearance(p.x,p.y,p.z);
-    if(open>1.85)return false;
-    function reach(axis,sign,limit){
-      let d=0,v=open;
-      while(d<limit){
-        const prev=d;
-        d=Math.min(limit,d+Math.max(.09,Math.min(.46,v*.70)));
-        const next=clearance(p.x+axis[0]*sign*d,p.y+axis[1]*sign*d,p.z+axis[2]*sign*d);
-        if(next<=0)return prev+(d-prev)*v/(v-next);
-        v=next;
-      }
-      return Infinity;
-    }
-    return sectionAxes.some(axis=>{
-      const near=reach(axis,1,span);
-      return near<span && reach(axis,-1,span-near)<Infinity;
-    });
-  }
   // Set each fall trajectory between the actual roof and bed of the new passage.
   for(const rock of rockfall.rocks){
     let floor=rock.y,roof=rock.y;
@@ -278,15 +244,7 @@ window.SurveyWorld = (() => {
     }
     return clearance;
   }
-  function slide(p,dx,dy,dz,age=-1){
-    const free = (x,y,z)=>clearance(x,y,z)>.31 && rockClearance(x,y,z,age)>.22;
-    dy=Math.min(dy,.48-p.y);
-    if(free(p.x+dx,p.y+dy,p.z+dz)){p.x+=dx;p.y+=dy;p.z+=dz;return;}
-    for(const [k,d] of [['x',dx],['y',dy],['z',dz]]){
-      p[k]+=d;
-      if(!free(p.x,p.y,p.z))p[k]-=d;
-    }
-  }
+  const {confined,slide}=CaveGeology.movement(clearance,rockClearance);
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
   const nearest=p=>nodes.reduce((a,b)=>distance(p,b)<distance(p,a)?b:a);
   return {nodes,edges,landmarks,byId,segments,hidden,clearance,confined,slide,nearest,distance,edgeKey,edgeKeys,pocket,inPocket,dryPocket,rockfall,fallOffset,rockClearance,sediment,sectionKind,sectionDistance,pillar,geology};

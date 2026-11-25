@@ -41,7 +41,18 @@
       for(let i=b[0][0];i<=b[0][1];i++)for(let j=b[1][0];j<=b[1][1];j++)for(let k=b[2][0];k<=b[2][1];k++)bins.set(binId(i,j,k),{i,j,k});
     }
     world.geology.shells.forEach(shell=>register(shell.bounds));
-    register([[-2.5,2.5],[-20.5,.7],[-4.6,.7]]);
+    if(world.scene){
+      // Eight central tiles across. Polygonise the shore here so cave mouths
+      // actually open into the seabed or ice, with no terrain sheet across them.
+      for(let i=-4;i<4;i++)for(let k=-4;k<4;k++){
+        let low=Infinity,high=-Infinity;
+        for(let a=0;a<=6;a++)for(let b=0;b<=6;b++){
+          const h=world.height((i+a/6)*CHUNK_METERS,(k+b/6)*CHUNK_METERS);
+          low=Math.min(low,h);high=Math.max(high,h);
+        }
+        for(let j=Math.floor((low-1)/CHUNK_METERS);j<=Math.floor((high+1)/CHUNK_METERS);j++)bins.set(binId(i,j,k),{i,j,k});
+      }
+    }else register([[-2.5,2.5],[-20.5,.7],[-4.6,.7]]);
     return {at:(x,y,z)=>world.clearance(x,y,z),bins};
   }
   // Polygonise local cells only. Shared edge intersections are reused by each tetrahedron.
@@ -109,7 +120,7 @@
 
   function triangle(out, a,b,c, material, normals) {
     const n=norm(cross(sub(b,a),sub(c,a)));
-    [a,b,c].forEach((p,i)=>out.push(...p,...(normals?normals[i]:n),material));
+    [a,b,c].forEach((p,i)=>out.push(...p,...(normals?normals[i]:n),Array.isArray(material)?material[i]:material));
   }
 
   function ringTube(out, centers, radii, sides, material) {
@@ -400,6 +411,42 @@
     }
   }
 
+  function siteChunks(world,field){
+    const vertices=ExpeditionScenery.build(world,field,{triangle,ringTube,ellipsoid,wallPoint,footing,seeded,axes});
+    const bins=new Map();
+    for(let i=0;i<vertices.length;i+=21){
+      const x=Math.floor(vertices[i]/6),y=Math.floor(vertices[i+1]/6),z=Math.floor(vertices[i+2]/6),key=binId(x,y,z);
+      let chunk=bins.get(key);
+      if(!chunk){chunk={center:[x*6+3,y*6+3,z*6+3],radius:0,data:[]};bins.set(key,chunk);}
+      for(let j=i;j<i+21;j+=7){
+        const dx=vertices[j]-chunk.center[0],dy=vertices[j+1]-chunk.center[1],dz=vertices[j+2]-chunk.center[2];
+        chunk.radius=Math.max(chunk.radius,dx*dx+dy*dy+dz*dz);
+        for(let k=0;k<7;k++)chunk.data.push(vertices[j+k]);
+      }
+    }
+    return Array.from(bins.values(),chunk=>({center:chunk.center,radius:Math.sqrt(chunk.radius)+.13,data:new Float32Array(chunk.data)}));
+  }
+
+  function outerTerrain(out,world){
+    const step=CHUNK_METERS/3;
+    const point=(i,k)=>[i*step,world.height(i*step,k*step),k*step];
+    for(let i=-59;i<59;i++)for(let k=-59;k<59;k++){
+      if(i>=-12&&i<12&&k>=-12&&k<12)continue;
+      const a=point(i,k),b=point(i+1,k),c=point(i+1,k+1),d=point(i,k+1);
+      triangle(out,a,d,b,0);triangle(out,b,d,c,0);
+    }
+    // Join the coarse landscape to the fine shore along each boundary edge.
+    for(let i=-12;i<12;i++)for(const side of [-12,12])for(const swap of [false,true]){
+      const p=t=>swap?point(side,t):point(t,side);
+      const a=p(i),b=p(i+1);
+      for(let j=0;j<5;j++){
+        const t=j/5,u=(j+1)/5;
+        triangle(out,mix(a,b,t),p(i+t),p(i+u),0);
+        triangle(out,mix(a,b,t),p(i+u),mix(a,b,u),0);
+      }
+    }
+  }
+
   function rockTexture(gl) {
     const size=256, rng=seeded(8300);
     const levels=[4,8,16,32,64,128,256].map(n=>({n,v:Float32Array.from({length:n*n},rng)}));
@@ -442,16 +489,20 @@
   const vertex=`
     attribute vec3 position,normal;
     attribute float material;
-    uniform float shift;
+    uniform float shift,clock;
     varying vec3 P,N;
     varying float M;
     ${transform}
-    void main(){P=position+vec3(0.,shift,0.);N=normal;M=material;gl_Position=project(P);}`;
+    void main(){P=position+vec3(0.,shift,0.);
+      if(material>=45.&&material<46.)P.xz+=vec2(.08,.052)*fract(material)*sin(clock*1.15+position.z*.72+position.y*.64);
+      N=normal;M=material;gl_Position=project(P);}`;
   const fragment=`
     precision highp float;
     uniform sampler2D stone,photoColor,photoNormal,photoRelief,torchDepth;
     uniform vec3 eye,forward,rightward,upward,entryLamp,torchPos;
-    uniform float shadowReady;
+    uniform float shadowReady,siteType;
+    uniform sampler2D surfaceChart;
+    uniform vec3 subjectA,subjectB;
     uniform int cloudCount;
     uniform vec4 cloudShape[12];
     uniform float cloudMass[12];
@@ -505,9 +556,18 @@
       float clouds=g(v.xz/(abs(v.y)+.28)*.18+clock*.00019);
       float sun=pow(max(0.,dot(v,normalize(vec3(-.46,.48,.64)))),55.);
       vec3 base=mix(vec3(.77,.82,.77),vec3(.23,.48,.59),smoothstep(-.05,.83,v.y));
+      if(siteType>2.5)base=mix(vec3(.85,.68,.56),vec3(.32,.43,.51),smoothstep(-.1,.76,v.y));
+      else if(siteType>1.5)base=mix(vec3(.86,.93,.96),vec3(.33,.54,.72),smoothstep(-.1,.74,v.y));
       return mix(base,vec3(.87,.88,.81),smoothstep(.36,.75,clouds)*.52)+vec3(.21,.16,.09)*sun;
     }
-    vec3 waterFog(vec3 v){return mix(vec3(.009,.035,.049),vec3(.026,.091,.111),clamp(.54+.45*v.y,0.,1.));}
+    vec3 waterFog(vec3 v){
+      float a=clamp(.54+.45*v.y,0.,1.);
+      if(siteType>2.5)return mix(vec3(.013,.023,.029),vec3(.053,.071,.078),a);
+      if(siteType>1.5)return mix(vec3(.009,.038,.074),vec3(.030,.12,.18),a);
+      if(siteType>.5)return mix(vec3(.011,.057,.064),vec3(.029,.139,.148),a);
+      return mix(vec3(.009,.035,.049),vec3(.026,.091,.111),a);
+    }
+    float groundHeight(vec2 p){return texture2D(surfaceChart,clamp(p/192.+.5,0.,1.)).r*52.-12.;}
     float wetDepth(vec3 view,float depth){
       bool room=distance(P.xz,pocket.xz)<pocket.w+.3 && distance(eye.xz,pocket.xz)<pocket.w+.9;
       float surface=room?pocket.y:0.;
@@ -517,7 +577,7 @@
     }
     void main(){
       vec3 ray=P-eye;float d=length(ray);vec3 v=ray/max(d,.0001);float t=mod(clock,1000.);
-      if(M<.5 && P.y>.55 && distance(P.xz,vec2(0.,-2.))<2.2)discard;
+      if(siteType<.5 && M<.5 && P.y>.55 && distance(P.xz,vec2(0.,-2.))<2.2)discard;
       if(M>9.5&&M<10.5){gl_FragColor=vec4(sky(v),1.);return;}
       if(M>16.5&&M<18.5){
         float noise=g(P.xz*.025+P.y*.055)+.35*g(P.xy*.11);
@@ -543,6 +603,11 @@
           float foliage=smoothstep(horizon-.055,horizon+.035,reflected.y);
           vec3 bank=mix(vec3(.083,.15,.116),vec3(.18,.24,.19),g(uv*.038+reflected.xz*.33));
           col=mix(vec3(.032,.195,.186),mix(bank,sky(reflected),foliage),.14+.85*fres);
+          if(siteType>.5){
+            vec3 base=siteType<1.5?vec3(.025,.24,.23):siteType<2.5?vec3(.055,.20,.32):vec3(.075,.12,.115);
+            col=mix(base,sky(reflected),.18+.80*fres);
+            col+=.030*(n1.x+n1.y)*vec3(.62,1.,1.);
+          }
           col+=vec3(1.,.9,.62)*sheen*.43;
         }
         if(eye.y<P.y){
@@ -569,7 +634,73 @@
         gl_FragColor=vec4(mix(leaf*brightness,vec3(.64,.70,.66),min(.52,d*.011)),1.);return;
       }
       bool limestone=M<.5 || (M>6.5&&M<7.5) || (M>13.5&&M<14.5);
-      if(limestone){
+      if(limestone && siteType>.5){
+        float shelf=groundHeight(P.xz),airside=smoothstep(-.55,.08,P.y);
+        vec3 bump=vec3((b.g-.5)*w.y+(c.r-.5)*w.z,(a.r-.5)*w.x+(c.g-.5)*w.z,(a.g-.5)*w.x+(b.r-.5)*w.y);
+        float grain=.5,rockDetail=.7;
+        if(photoReady>.5 && (siteType<1.5 || siteType>2.5)){
+          vec3 texel=materialSample(photoColor,X,Y,Z,w);
+          grain=dot(texel,vec3(.27,.55,.18));
+          vec3 relief=materialSample(photoRelief,X,Y,Z,w);
+          rockDetail=clamp(relief.g*1.3-.24,.46,1.);
+          vec3 nx=texture2D(photoNormal,X).rgb*2.-1.,ny=texture2D(photoNormal,Y).rgb*2.-1.,nz=texture2D(photoNormal,Z).rgb*2.-1.;
+          bump+=w.x*vec3(0.,nx.y,nx.x)+w.y*vec3(ny.x,0.,ny.y)+w.z*vec3(nz.x,nz.y,0.);
+        }
+        if(siteType<1.5){
+          float bed=P.y*1.18+.17*P.x-.14*P.z+.51*coarse+.085*fine;
+          float stratum=1.-smoothstep(.022,.14,abs(fract(bed)-.5));
+          albedo=mix(vec3(.16,.21,.20),vec3(.69,.68,.51),clamp(.84*grain+.32*coarse+.22*fine,0.,1.))*(1.-.29*stratum);
+          float washed=(1.-smoothstep(.0,1.3,abs(P.y+.12)))*smoothstep(.16,.72,coarse+fine*.38);
+          albedo=mix(albedo,vec3(.115,.146,.094),washed*.77);
+          float algae=smoothstep(-1.3,.2,P.y-shelf)*smoothstep(-.24,.75,n.y)*(1.-smoothstep(-.22,.92,P.y))*smoothstep(.32,.70,coarse+.27*fine);
+          albedo=mix(albedo,vec3(.14,.21,.066)*(.79+.54*fine),algae*.75);
+          float sand=smoothstep(.70,.97,n.y)*smoothstep(.45,.73,coarse+.11*mineral);
+          albedo=mix(albedo,vec3(.59,.55,.39)*(.77+.52*fine),sand*.80);
+          roughness=.69;occlusion=rockDetail;
+        }else if(siteType<2.5){
+          float fold=P.y*.60+.14*P.x-.11*P.z+.84*sin(P.z*.17+P.x*.058)+coarse*.57;
+          float thread=1.-smoothstep(.012,.11,abs(fract(fold)-.5));
+          float drawn=g(vec2((P.x+P.z)*.075+fold*.24,fold*1.15));
+          albedo=mix(vec3(.066,.27,.42),vec3(.40,.73,.80),.23+.47*coarse+.24*drawn);
+          albedo+=vec3(.13,.16,.17)*thread*(.36+.75*drawn);
+          // Small lenses of trapped air follow the folded layers only in patches.
+          vec2 plane=abs(n.y)>.77?P.xz:abs(n.x)>abs(n.z)?P.zy:P.xy;
+          vec2 cell=plane*vec2(6.2,8.5)+.27*coarse,bin=floor(cell);
+          vec2 offset=vec2(g(bin*.143),g(bin.yx*.199+.41))*.48+.26;
+          float lens=length((fract(cell)-offset)*vec2(.86,1.62));
+          float air=(1.-smoothstep(.034,.136,lens))*smoothstep(.52,.73,drawn+.13*thread);
+          albedo+=vec3(.23,.20,.15)*air;
+          float fracture=abs(sin(P.y*.47-P.x*.54+P.z*.31+1.6*coarse+.6*sin(P.z*.42)));
+          albedo+=vec3(.045,.10,.13)*(1.-smoothstep(.009,.035,fracture))*smoothstep(.28,.62,fine);
+          bool upperFace=distance(P,subjectA)<distance(P,subjectB);
+          vec3 delta=upperFace?P-subjectA:P-subjectB;
+          float span=1.-smoothstep(2.7,5.,length(delta));
+          float seam=delta.y+.31*delta.x-.12*delta.z+.23*sin(delta.z*1.4)+.14*(fine-.5);
+          float ash=1.-smoothstep(.09,.17,abs(seam));
+          ash=max(ash,.78*(1.-smoothstep(.023,.066,abs(seam-(upperFace?.35:-.35)-.08*sin(delta.x*1.3)))));
+          albedo=mix(albedo,vec3(.078,.11,.14)*(.56+fine),span*ash);
+          float snow=airside*smoothstep(-.06,.74,geometric.y+coarse*.32);
+          albedo=mix(albedo,vec3(.84,.91,.94)*(.87+.18*mineral),snow);
+          bump*=.36;roughness=.22+.44*snow;wetRock=1.84;
+        }else{
+          float run=P.z*.66+P.x*.37;
+          float rope=sin(P.y*11.0+run*2.8+2.4*sin(P.x*.69+P.z*.47)+coarse*4.);
+          float ribs=smoothstep(.10,.92,rope)*smoothstep(.23,.58,coarse);
+          float crust=smoothstep(.35,.73,fine+.23*coarse);
+          albedo=mix(vec3(.101,.112,.14),vec3(.36,.284,.234),.43*grain+.42*coarse+.14*ribs);
+          float iron=smoothstep(.39,.72,coarse+.18*mineral)*smoothstep(.24,.68,g(P.xy*.10+P.z*.031));
+          albedo=mix(albedo,vec3(.40,.201,.117)*(.77+.43*grain),iron*.64);
+          albedo*=.78+.31*crust+.21*ribs;
+          bump+=vec3(.065,.12,.074)*rope;roughness=.32+.47*crust;wetRock=1.48;occlusion=rockDetail;
+          vec3 fromFall=P-subjectA;
+          float u=dot(fromFall.xz,vec2(.69,.72))+.20*fromFall.y+.19*sin(fromFall.y*1.32);
+          float face=(1.-smoothstep(1.26,2.31,abs(u)+.14*fromFall.y))*(1.-smoothstep(1.55,2.52,abs(fromFall.y)))*(1.-smoothstep(.7,2.7,abs(dot(fromFall.xz,vec2(-.72,.69)))));
+          float fold=sin(11.*u+.56*sin(fromFall.y*2.2)+.45*fine);
+          albedo=mix(albedo,mix(vec3(.13,.15,.17),vec3(.35,.235,.17),.44+.20*fold+.23*fine)*(.79+.27*grain),face*.92);
+          bump+=face*vec3(.19,.045,.16)*fold;roughness=mix(roughness,.22,face);
+        }
+        n=normalize(n+bump*.79-n*dot(bump*.79,n));
+      }else if(limestone){
         float fissure=abs(mineral-.44+.12*(coarse-.5));
         float cavity=1.-smoothstep(.015,.055,fissure);
         vec3 color=mix(vec3(.205,.202,.18),vec3(.49,.47,.41),clamp(.41*mineral+.69*coarse+.26*fine,0.,1.));
@@ -675,7 +806,7 @@
       }else if(M>19.5)albedo=mix(vec3(.12,.105,.077),vec3(.32,.29,.20),mineral);
       else albedo=mix(vec3(.13,.205,.087),vec3(.29,.35,.17),fine);
       bool brickLining=distance(P.xz,vec2(0.,-2.))<1.81 && P.y<.57 && P.y>-18.85;
-      if((M<=0. && brickLining && abs(geometric.y)<.80) || M==33.){
+      if((siteType<.5 && M<=0. && brickLining && abs(geometric.y)<.80) || M==33.){
         float course=(P.y+.22)/.33;
         float arc=atan(P.x,P.z+2.)*3.1831+.5*mod(floor(course),2.);
         vec2 joint=abs(fract(vec2(arc,course))-.5);
@@ -702,8 +833,22 @@
       if(M==39.)albedo=vec3(.29,.328,.20);
       if(M==40.)albedo=vec3(.65,.45,.33);
       if(M>=41. && M<=43.)albedo=M<41.5?vec3(.98,.69,.18):M<42.5?vec3(.16,.83,.8):vec3(.94,.34,.55);
+      if(M>=45. && M<46.)albedo=mix(vec3(.15,.18,.045),vec3(.55,.46,.13),.23+.44*fine+.19*sin(P.y*12.+P.z*6.));
+      if(M==46.)albedo=vec3(.25,.23,.086);
+      if(M==47.)albedo=mix(vec3(.44,.125,.086),vec3(.76,.32,.19),fine);
+      if(M==48.)albedo=vec3(.41,.47,.46)*(.76+.32*fine);
+      if(M==49.)albedo=vec3(.99,.68,.07)*(.88+.16*fine);
+      if(M==50.)albedo=vec3(.07,.095,.11);
+      if(M==51.)albedo=vec3(.27,.37,.37);
+      if(M==52.)albedo=vec3(.54,.49,.35)*(.77+.28*g(P.xz*vec2(.32,2.5)));
+      if(M==53.)albedo=vec3(.29,.25,.22)*(.71+.43*mineral);
+      if(M==54.)albedo=vec3(.25,.29,.28);
+      if(M==55.)albedo=vec3(.91,.32,.085);
+      if(M==56.){albedo=vec3(.32,.60,.71)*(.85+.28*fine);wetRock=1.75;roughness=.23;}
+      if(M==58.)albedo=vec3(.81,.90,.93)*(.91+.11*fine);
+      if(M>=57. && M<58.){albedo=mix(vec3(.14,.14,.16),vec3(.48,.27,.17),mineral*.73+fract(M)*.31);wetRock=1.7;roughness=.29;}
       if(M>=32. && dot(n,v)>0.)n=-n;
-      bool outside=P.y>=-.025 && distance(P.xz,entryLamp.xz)<24.;
+      bool outside=P.y>=-.025 && (siteType>.5 || distance(P.xz,entryLamp.xz)<24.);
       float wet=wetDepth(v,d);
       vec3 lightRay=P-torchPos;
       float lampDistance=length(lightRay);
@@ -716,6 +861,7 @@
       vec3 light=(outside?vec3(.15,.15,.14):vec3(.012,.017,.019))*(.81+.19*n.y)*occlusion
         +beam*vec3(1.07,1.01,.89)*(.065+.935*diffuse)*mix(occlusion,1.,.49);
       float sunlight=(1.-smoothstep(1.53,1.72,distance(P.xz,entryLamp.xz)))*smoothstep(-12.,-.2,P.y);
+      if(siteType>.5)sunlight=smoothstep(-1.1,.18,P.y-groundHeight(P.xz))*exp(min(0.,P.y)*.095);
       vec3 key=normalize(vec3(-.38,.80,.48));
       if(outside){
         light=vec3(.47,.51,.53)+vec3(.95,.87,.70)*(.1+.90*max(0.,dot(n,key)));
@@ -723,6 +869,7 @@
         float ca=abs(g(P.xz*.25+P.y*.062+t*.004)+g(P.xz*.30-P.y*.088-t*.005)-.85);
         float caustic=1.-smoothstep(.009,.053,ca);
         light+=vec3(.19,.52,.53)*sunlight*(.20+.8*max(0.,dot(n,key)))*(1.+.55*caustic);
+        if(siteType>.5)light+=vec3(.24,.35,.34)*sunlight*(.37+.63*max(0.,n.y));
       }
       vec3 rgb=albedo*light;
       if(M>=41. && M<=43.)rgb+=albedo*.12*exposure;
@@ -831,7 +978,7 @@
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
     shaders.forEach(s=>gl.deleteShader(s));
     const uniforms={};
-    for(const n of ['eye','forward','rightward','upward','lens','clock','exposure','entryLamp','pixels','stone','photoColor','photoNormal','photoRelief','torchDepth','torchPos','shadowReady','photoReady','pocket','deposit','silt','shift','dry','source','debris','age','plume','cloudCount','cloudShape[0]','cloudMass[0]'])uniforms[n]=gl.getUniformLocation(p,n);
+    for(const n of ['eye','forward','rightward','upward','lens','clock','exposure','entryLamp','pixels','stone','photoColor','photoNormal','photoRelief','torchDepth','torchPos','shadowReady','photoReady','pocket','deposit','silt','shift','dry','source','debris','age','plume','cloudCount','cloudShape[0]','cloudMass[0]','siteType','surfaceChart','subjectA','subjectB'])uniforms[n]=gl.getUniformLocation(p,n);
     return {p,u:uniforms,pos:gl.getAttribLocation(p,'position'),nor:gl.getAttribLocation(p,'normal'),mat:gl.getAttribLocation(p,'material')};
   }
 
@@ -844,28 +991,36 @@
     const links=world.edges.map(([a,b])=>[byId.get(a),byId.get(b)]).filter(pair=>pair.every(Boolean));
     const field=makeField(world),buffers=[];
     const buffer=(data)=>{
-      const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+      const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data instanceof Float32Array?data:new Float32Array(data),gl.STATIC_DRAW);
       return {buffer:b,n:data.length/7};
     };
     const main=program(gl,vertex,fragment),specks=program(gl,dustVertex,dustFragment), chunks=[];
     surface(field.at,field.bins,(data,center)=>chunks.push({...buffer(data),center}));
-    const geo=[],outdoors=[],water=[];
-    const drawnWall=meshField(field.at);
-    formations(geo,nodes,links,drawnWall);
-    entrancePlants(geo,drawnWall);
-    courtyard(outdoors);
+    const geo=[],outdoors=[],water=[],drawnWall=meshField(field.at);
+    if(world.scene){
+      for(const {data,center,radius} of siteChunks(world,drawnWall))chunks.push({...buffer(data),center,radius});
+      outerTerrain(outdoors,world);
+      for(let i=0;i<64;i++){
+        const a=i*TAU/64,b=(i+1)*TAU/64;
+        const ring=(angle,y)=>[100*Math.cos(angle),y,100*Math.sin(angle)];
+        triangle(outdoors,ring(a,-1),ring(b,-1),ring(b,39),10);
+        triangle(outdoors,ring(a,-1),ring(b,39),ring(a,39),10);
+      }
+    }else{
+      formations(geo,nodes,links,drawnWall);entrancePlants(geo,drawnWall);courtyard(outdoors);
+    }
     function plane(out,y,r,m) {
       const a=[-r,y,-r],b=[r,y,-r],c=[r,y,r],d=[-r,y,r];
       triangle(out,a,b,d,m);triangle(out,b,c,d,m);
     }
-    plane(outdoors,26,200,10);
+    plane(outdoors,world.scene?39:26,200,10);
     const waterDisk=(x,y,z,r)=>{
       const p=[x,y,z], point=a=>[x+Math.cos(a)*r,y,z+Math.sin(a)*r];
       for(let i=0;i<64;i++)triangle(water,p,point(i*TAU/64),point((i+1)*TAU/64),9);
     };
-    waterDisk(0,0,-2,1.57);
+    waterDisk(0,0,world.scene?0:-2,world.scene?125:1.57);
     const pocket=world.pocket||{x:-900,y:-100,z:-900,r:1};
-    waterDisk(pocket.x,pocket.y,pocket.z,pocket.r);
+    if(world.pocket)waterDisk(pocket.x,pocket.y,pocket.z,pocket.r);
     const debris=(world.rockfall?.rocks||[]).map((r,i)=>{
       const data=[];boulder(data,[r.x,r.y,r.z],[r.rx,r.ry,r.rz],290+i,7);return {...r,mesh:buffer(data)};
     });
@@ -904,7 +1059,17 @@
       };
       img.src=src;
     });
-    const entry=[0,-.15,-2];
+    const chart=gl.createTexture(),chartSize=world.scene?256:1;
+    const heights=new Uint8Array(chartSize*chartSize);
+    if(world.scene)for(let v=0;v<chartSize;v++)for(let u=0;u<chartSize;u++){
+      const h=world.height(((u+.5)/chartSize-.5)*192,((v+.5)/chartSize-.5)*192);
+      heights[v*chartSize+u]=clamp(Math.round((h+12)*255/52),0,255);
+    }
+    gl.bindTexture(gl.TEXTURE_2D,chart);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,chartSize,chartSize,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,heights);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    const entry=[0,-.15,world.scene?0:-2];
     const air=[pocket.x,pocket.y,pocket.z,pocket.r], deposits=world.sediment||[], collapse=world.rockfall;
     const lamp=program(gl,shadowVertex,shadowFragment),shadow=shadowTarget(gl);
     let oldW=0,oldH=0,previousShadow=null;
@@ -955,15 +1120,15 @@
         spread*=.52;torchPos=add(eye,mul(handOffset,spread));
       }
       function solids(p,origin,horizontal,vertical,far,ahead=forward,across=right,above=up){
-        const rad=CHUNK_METERS*.87;
-        const hx=rad*Math.hypot(1,horizontal),vy=rad*Math.hypot(1,vertical);
+        const hPlane=Math.hypot(1,horizontal),vPlane=Math.hypot(1,vertical);
         for(const chunk of chunks){
-          const delta=sub(chunk.center,origin),z=dot(delta,ahead);
-          if(z< -rad||z>far+rad||Math.abs(dot(delta,across))>Math.max(0,z)*horizontal+hx||Math.abs(dot(delta,above))>Math.max(0,z)*vertical+vy)continue;
+          const delta=sub(chunk.center,origin),z=dot(delta,ahead),rad=chunk.radius??CHUNK_METERS*.87;
+          if(z< -rad||z>far+rad||Math.abs(dot(delta,across))>Math.max(0,z)*horizontal+rad*hPlane||Math.abs(dot(delta,above))>Math.max(0,z)*vertical+rad*vPlane)continue;
           mesh(chunk,p);
         }
-        mesh(staticGeometry,p);if(playerLine.n)mesh(playerLine,p);
-        if(p===main && (view.y>-10 || Math.hypot(view.x,view.z+2)<1.7) && Math.hypot(view.x,view.z+2)<29)mesh(exterior);
+        if(staticGeometry.n)mesh(staticGeometry,p);if(playerLine.n)mesh(playerLine,p);
+        const seeSky=world.scene?view.y>-13:(view.y>-10 || Math.hypot(view.x,view.z+2)<1.7) && Math.hypot(view.x,view.z+2)<29;
+        if(p===main && seeSky)mesh(exterior);
         for(const rock of debris){
           if(age<rock.delay)continue;
           gl.uniform1f(p.u.shift,world.fallOffset(rock,age));mesh(rock.mesh,p);
@@ -985,10 +1150,18 @@
           gl.enable(gl.DITHER);previousShadow=pose;
         }
       }
-      gl.clearColor(view.y>=0?.73:.002,view.y>=0?.80:.004,view.y>=0?.79:.005,1);
+      const openWater=world.scene&&view.y<0&&view.y>world.height(view.x,view.z)-.5;
+      if(openWater)gl.clearColor(.032,.15,.18,1);
+      else gl.clearColor(view.y>=0?.73:.002,view.y>=0?.80:.004,view.y>=0?.79:.005,1);
       gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);camera(main);
       gl.uniform3fv(main.u.entryLamp,entry);
+      gl.uniform1f(main.u.siteType,world.scene||0);
+      if(world.scene){
+        gl.uniform3fv(main.u.subjectA,xyz(world.subjects[0].aim));
+        gl.uniform3fv(main.u.subjectB,xyz((world.subjects[1]||world.subjects[0]).aim));
+      }
+      gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,chart);gl.uniform1i(main.u.surfaceChart,5);
       const plumes=view.clouds?.length?CaveEnvironment.visibleClouds(view.clouds,view):[];
       gl.uniform1i(main.u.cloudCount,plumes.length);
       if(plumes.length){
@@ -1016,7 +1189,7 @@
         gl.uniform1f(specks.u.debris,1);gl.bindBuffer(gl.ARRAY_BUFFER,cloudB.buffer);attribute(specks.pos,3,12,0);
         gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.POINTS,0,cloud.length/3);
       }
-      if(Math.hypot(view.x+32,view.y+46,view.z-92)<17){
+      if(!world.scene && Math.hypot(view.x+32,view.y+46,view.z-92)<17){
         gl.uniform1f(specks.u.debris,4);gl.bindBuffer(gl.ARRAY_BUFFER,cloudB.buffer);attribute(specks.pos,3,12,0);
         gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.drawArrays(gl.POINTS,0,cloud.length/3);
       }
@@ -1034,8 +1207,8 @@
       }
       gl.disableVertexAttribArray(specks.pos);gl.depthMask(true);gl.disable(gl.BLEND);
     }
-    return {draw,dispose(){disposed=true;buffers.forEach(b=>gl.deleteBuffer(b));[tex,...photos].forEach(t=>gl.deleteTexture(t));for(const target of [shadow]){gl.deleteTexture(target.texture);gl.deleteFramebuffer(target.buffer);gl.deleteRenderbuffer(target.depth);}gl.deleteProgram(lamp.p);gl.deleteProgram(main.p);gl.deleteProgram(specks.p);}};
+    return {draw,dispose(){disposed=true;buffers.forEach(b=>gl.deleteBuffer(b));[tex,chart,...photos].forEach(t=>gl.deleteTexture(t));for(const target of [shadow]){gl.deleteTexture(target.texture);gl.deleteFramebuffer(target.buffer);gl.deleteRenderbuffer(target.depth);}gl.deleteProgram(lamp.p);gl.deleteProgram(main.p);gl.deleteProgram(specks.p);}};
   }
 
-  window.CaveView={create};
+  window.CaveView={create,siteChunks:world=>siteChunks(world,meshField(world.clearance))};
 })();

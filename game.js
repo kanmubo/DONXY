@@ -1,7 +1,7 @@
 'use strict';
 (() => {
   const byId = id => document.getElementById(id);
-  const world = window.SurveyWorld;
+  const sites = window.DiveSites;
   const computer = window.DiveComputer;
   const journal = window.SurveyJournal;
   const screen = byId('dive-screen');
@@ -10,22 +10,26 @@
   const $watch = byId('wrist');
   const $interact = byId('interact');
   const $notice = byId('notice');
-  const launchPose={x:0,y:2.2,z:-4.42,yaw:0,pitch:-.36,time:0,torch:true,fov:66};
-  const camera={...launchPose},keys=new Set();
+  const camera={x:0,y:0,z:0,yaw:0,pitch:0,time:0,torch:true,fov:66},keys=new Set();
   const baseSaveKey='donxy-under-slab-survey',colors=['Amber','Turquoise','Rose'];
   const profiles=computer.profiles;
-  let difficulty='medium';
+  let difficulty='medium',siteKey='well';
   try{
     const chosen=localStorage.getItem('donxy-dive-mode');
     if(Object.hasOwn(profiles,chosen))difficulty=chosen;
+    const storedSite=localStorage.getItem('donxy-dive-site');
+    if(Object.hasOwn(sites,storedSite))siteKey=storedSite;
   }catch{}
-  let profile=profiles[difficulty];
-  const saveKey=()=>difficulty==='medium'?baseSaveKey:baseSaveKey+'-'+difficulty;
+  let site=sites[siteKey],world=getWorld(),subjects=getSubjects(),profile=getProfile();
+  function getWorld(){return site.scene?ExpeditionWorld.create(site):window.SurveyWorld;}
+  function getSubjects(){return world.subjects||site.subjects.map(s=>({...s,aim:world.byId[s.station]}));}
+  function getProfile(){return difficulty==='hard'&&site.hardTank?{...profiles.hard,tank:site.hardTank}:profiles[difficulty];}
+  const saveKey=()=>siteKey==='well'?(difficulty==='medium'?baseSaveKey:baseSaveKey+'-'+difficulty):'donxy-site-'+siteKey+'-'+difficulty;
   const fresh=()=>({terrainVersion:3,dives:0,lines:[],notes:[],charted:false,complete:false,photo:'',collapsed:false});
   function restore(){
     try{
       const saved=localStorage.getItem(saveKey());
-      const legacy=!saved && difficulty==='medium'?localStorage.getItem('donxy-well-fracture-survey'):null;
+      const legacy=!saved && siteKey==='well' && difficulty==='medium'?localStorage.getItem('donxy-well-fracture-survey'):null;
       const previous=JSON.parse(saved||legacy||'null');
       if(!previous)return fresh();
       if(saved && previous.terrainVersion===3)return {...fresh(),...previous};
@@ -49,8 +53,8 @@
   }
   const casebooks=new Map();
   let survey=restore(), lines=[],notes=[],photo='',phase='bank',jump=0,reel=null,color=0,remaining=profile.reel;
-  let reached=false,noticed=false,swept=0,mode='',messageTimer=0,hudUpdate=0;
-  let environment=CaveEnvironment.create(false),dive=computer.newDive(profile),renderer,active=false,watch=false,target=null;
+  let reached=false,noticed=new Set(),plates={},swept=0,messageTimer=0,hudUpdate=0;
+  let environment=CaveEnvironment.create(false,profile.silt,world),dive=computer.newDive(profile),renderer,software=false,active=false,watch=false,target=null;
   let sound=true,audio,gain,mouse=null,stick=null,stickX=0,stickY=0;
   function save(){try{localStorage.setItem(saveKey(),JSON.stringify(survey));}catch{notify('Browser storage is full. Records are available in this session.');}}
   const reelLabel=()=>Number.isFinite(remaining)?Math.floor(remaining)+' m':'∞';
@@ -60,6 +64,7 @@
     byId('color').style.setProperty('--line',['#efb04d','#60dfd5','#ed87a5'][color]);
   }
   function hookClearance(x,y,z){
+    if(world.hookClearance)return world.hookClearance(x,y,z);
     if(y>.55)return Math.max(y-1.12,1.58-Math.hypot(x,z+2),Math.hypot(x,z+2)-1.99);
     return world.clearance(x,y,z);
   }
@@ -106,6 +111,9 @@
           const plus=root.slice(),minus=root.slice();plus[k]+=.045;minus[k]-=.045;
           return hookClearance(...plus)-hookClearance(...minus);
         });
+        if(site.scene && phase==='bank'&&Math.hypot(root[0],root[2]+1.65)<.18 && root[1]>.39){
+          return {root:[0,.92,-1.50],point:[0,.92,-1.355]};
+        }
         const len=Math.hypot(...normal)||1;
         const point=root.map((v,k)=>v+.145*normal[k]/len);
         return hookClearance(...point)>.028?{root,point}:null;
@@ -124,7 +132,7 @@
       }
     }
     if(!reel && (lines.length || (phase!=='bank' && camera.y< -1.5))){
-      notify(lines.length?'Aim at an existing hook to continue its line.':'Set your first hook on the well rim.');return;
+      notify(lines.length?'Aim at an existing hook to continue its line.':'Set your first hook on the '+site.anchor+'.');return;
     }
     const len=reel?separation(reel,hit.point):0;
     if(len>remaining){notify('Insufficient line. Return with a fresh reel.');return;}
@@ -207,8 +215,8 @@
   }
 
   function show(view){
-    keys.clear();stickX=stickY=0;mode=view;
-    journal.open(view,{notes,profile,difficulty,photo:survey.photo,dives:survey.dives,explored:survey.explored,laid:survey.lines.some(run=>run.points.some(p=>p[2]>3)),reading:'Depth '+Math.max(0,-camera.y).toFixed(1)+' m · Bearing '+((Math.round(camera.yaw*180/Math.PI)%360+360)%360)+'°'},action=>{
+    keys.clear();stickX=stickY=0;
+    journal.open(view,{notes,profile,difficulty,site,photo:survey.photo,plates:survey.plates,dives:survey.dives,explored:survey.explored,laid:survey.lines.some(run=>run.points.some(site.insideLine)),reading:'Depth '+Math.max(0,-camera.y).toFixed(1)+' m · Bearing '+((Math.round(camera.yaw*180/Math.PI)%360+360)%360)+'°'},action=>{
       if(action==='start')return startDive();
       if(action==='guide')return show('guide');
       if(action==='discard'){active=false;return show('failed');}
@@ -218,8 +226,9 @@
     });audioLevel();
   }
   function updatePlayButton(){
-    byId('play').querySelector('span').textContent=survey.complete?'View report':survey.dives?'Return to the well':'Open field notes';
+    byId('play').querySelector('span').textContent=survey.complete?'View report':survey.dives?site.revisit:'Open field notes';
     byId('mode-description').textContent=profile.description;
+    byId('site-intro').querySelectorAll('p').forEach((p,i)=>p.textContent=site.intro[i]);
   }
 
   function toggleWatch(next = !watch) {
@@ -236,6 +245,9 @@
   }
 
   function bindCanvas() {
+    canvas.addEventListener('webglcontextlost',event=>{
+      event.preventDefault();useSoftware();notify('Compatibility view active.');
+    });
     canvas.addEventListener('pointerdown', event => {
       if(!active || journal.isOpen() || event.button !== 0) return;
       mouse = {id:event.pointerId,x:event.clientX,y:event.clientY};
@@ -253,6 +265,7 @@
   }
 
   function useSoftware() {
+    renderer?.dispose?.();software=true;
     const replacement = canvas.cloneNode();
     canvas.replaceWith(replacement);
     canvas = replacement;bindCanvas();
@@ -264,35 +277,42 @@
     splash.hidden = true;screen.hidden = false;
     canvas.tabIndex=-1;canvas.focus({preventScroll:true});
     if(!renderer){
-      try {renderer = window.CaveView.create(canvas,world);}
+      try {renderer = software?window.SoftwareCave.create(canvas,world):window.CaveView.create(canvas,world);}
       catch(error){console.info('WebGL unavailable; using software cave renderer.',error.message);useSoftware();}
     }
     active = true;
     dive = computer.newDive(profile);
     lines=structuredClone(survey.lines);notes=structuredClone(survey.notes);photo='';
-    phase='bank';jump=0;swept=0;remaining=profile.reel;reel=null;target=null;noticed=false;reached=false;
+    phase='bank';jump=0;swept=0;remaining=profile.reel;reel=null;target=null;noticed=new Set();reached=false;plates={};
     camera.lines=lines;camera.lineVersion=(camera.lineVersion||0)+1;lineUI();
-    environment=CaveEnvironment.create(survey.collapsed,profile.silt);
+    environment=CaveEnvironment.create(survey.collapsed,profile.silt,world);
     lampTimer=difficulty==='hard'?nextLampDip():Infinity;
     Object.assign(camera,{silt:0,clouds:[],dryPocket:false,collapse:environment.age,lampPower:profile.lamp});
-    Object.assign(camera,launchPose);
+    const [x,y,z,pitch]=site.launch;
+    Object.assign(camera,{x,y,z,pitch,yaw:0,time:0,torch:true});
     byId('torch-btn').setAttribute('aria-pressed','true');
     toggleWatch(false);
     soundscape();audio?.resume().catch(()=>{});audioLevel();
     keys.clear();updateObjective();updateInteraction();
     screen.classList.toggle('inside-pocket',false);screen.classList.toggle('restricted',false);screen.classList.add('at-surface');
-    notify('Aim at the stone rim and press R to set a hook. E to jump.');
+    notify('Aim at the '+site.anchor+' and press R to set a hook. E to enter the water.');
   }
 
   function updateObjective() {
     byId('run-number').textContent=profile.label.toUpperCase()+' / DIVE '+String(survey.dives+1).padStart(2,'0');
-    byId('objective').textContent=phase==='bank'?'Village well':photo?'Bring the photograph home':survey.photo&&!survey.complete?'Finish the survey for the village':survey.charted?'Trace the deep current':'Survey below the masonry';
+    const count=subjects.filter(s=>plates[s.id]||survey.plates?.[s.id]).length;
+    let objective=survey.charted?site.investigate:site.explore;
+    if(subjects.length>1 && count){
+      objective=count===subjects.length?site.takeHome:site.investigate+' · '+count+'/'+subjects.length;
+    }
+    if(subjects.length===1 && (photo||survey.photo))objective=photo?site.takeHome:'Finish the survey sketch';
+    byId('objective').textContent=phase==='bank'?site.name:objective;
   }
 
-  function seesRiverOpening(){
-    const lip=world.byId.crack,dx=lip.x-camera.x,dy=lip.y-camera.y,dz=lip.z-camera.z;
+  function canPhotograph(subject){
+    const lip=subject.aim,dx=lip.x-camera.x,dy=lip.y-camera.y,dz=lip.z-camera.z;
     const d=Math.hypot(dx,dy,dz);
-    if(d>2.85)return false;
+    if(d>subject.range || d<.06)return false;
     const gaze=(dx*Math.sin(camera.yaw)+dz*Math.cos(camera.yaw))*Math.cos(camera.pitch)+dy*Math.sin(camera.pitch);
     if(gaze<d*.85)return false;
     const steps=Math.ceil(d/.09);
@@ -302,37 +322,47 @@
     }
     return true;
   }
+  function visibleSubject(){
+    return subjects.find(s=>!plates[s.id] && !(subjects.length>1&&!survey.complete&&survey.plates?.[s.id]) && canPhotograph(s));
+  }
 
   function selectTarget(){
     if(phase==='bank')return 'jump';
     if(phase!=='water'||swept)return null;
-    if(camera.y>=-.18 && Math.hypot(camera.x,camera.z+2)<1.6)return 'surface';
-    return !photo && seesRiverOpening()?'photo':null;
+    if(camera.y>=-.18 && Math.hypot(camera.x-site.splash[0],camera.z-site.splash[2])<site.exitRadius)return 'surface';
+    return visibleSubject()?'photo':null;
   }
   function updateInteraction(){
     target=selectTarget();$interact.hidden=!target;byId('callout').hidden=true;
-    if(target)$interact.textContent={jump:'Jump into the well',surface:'Climb out and report',photo:'Photograph the opening'}[target]+'  [E]';
+    if(target)$interact.textContent=(target==='photo'?visibleSubject().action:target==='jump'?site.jump:site.exit)+'  [E]';
   }
   function interact(){
     if(!active||journal.isOpen())return;
     const t=selectTarget();
     if(t==='jump'){phase='jump';jump=0;updateObjective();updateInteraction();}
     if(t==='photo'){
+      const subject=visibleSubject();
       renderer.draw(camera);
       const frame=document.createElement('canvas');frame.width=640;frame.height=Math.max(1,Math.round(640*canvas.height/canvas.width));
       frame.getContext('2d').drawImage(canvas,0,0,frame.width,frame.height);photo=frame.toDataURL('image/jpeg',.78);
+      plates[subject.id]=photo;
       byId('flash').classList.remove('expose');void byId('flash').offsetWidth;byId('flash').classList.add('expose');
-      notify('Exposure saved. Bring the camera back to the village.');updateObjective();updateInteraction();
+      notify(subject.label+' recorded. Bring the camera back to '+site.returnTo+'.');updateObjective();updateInteraction();
     }
     if(t==='surface'){
       if(dive.stop){toggleWatch(true);return show('returnEarly');}
       const alreadyComplete=survey.complete;
       survey.explored=!!(survey.explored || reached || survey.photo || photo);
-      const first=!survey.charted && survey.explored && lines.some(run=>run.points.some(p=>p[2]>3)) && notes.some(path=>path.length>=3);
+      const first=!survey.charted && survey.explored && lines.some(run=>run.points.some(site.insideLine)) && notes.some(path=>path.length>=3);
       survey.charted=survey.charted||first;survey.dives++;survey.lines=lines;survey.notes=notes;
-      survey.collapsed=environment.age>=0;if(photo)survey.photo=photo;
-      survey.complete=survey.charted&&!!survey.photo;save();active=false;updatePlayButton();
-      show(alreadyComplete?'findings':survey.complete?'ending':first?'survey':survey.charted?'findings':survey.photo?'documented':'unfinished');
+      survey.collapsed=environment.age>=0;
+      const paired=subjects.length>1;
+      if(paired)survey.plates={...survey.plates,...plates};
+      else if(photo)survey.photo=photo;
+      const evidence=paired?subjects.every(s=>survey.plates[s.id]):!!survey.photo;
+      survey.complete=survey.charted&&evidence;save();active=false;updatePlayButton();
+      const partial=paired&&subjects.some(s=>survey.plates[s.id]);
+      show(alreadyComplete?'findings':survey.complete?'ending':partial||(!survey.charted&&survey.photo)?'documented':first?'survey':survey.charted?'findings':'unfinished');
     }
   }
 
@@ -409,8 +439,9 @@
     if(phase==='bank')return 0;
     if(phase==='jump'){
       jump=Math.min(1,jump+dt/.92);
-      camera.z=-4.42+2.42*jump;camera.y=2.2+.56*Math.sin(Math.PI*jump)-3.1*jump*jump;
-      if(jump===1){phase='water';splashSound(true);notify('The brickwork continues below.');}
+      camera.z=site.launch[2]+(site.splash[2]-site.launch[2])*jump;
+      camera.y=site.launch[1]+.56*Math.sin(Math.PI*jump)+(site.splash[1]-site.launch[1])*jump*jump;
+      if(jump===1){phase='water';splashSound(true);notify(site.submerged);}
       return Math.max(0,-camera.y);
     }
     if(swept){swept+=dt;camera.z+=dt*2;camera.y-=dt*.48;camera.yaw+=dt*.65;
@@ -436,11 +467,12 @@
     screen.classList.toggle('restricted',narrow);
     screen.classList.toggle('at-surface',camera.y>=0);
     
-    if(!reached && camera.z>6 && camera.y<-8){reached=true;if(!survey.charted)notify('Natural limestone. Sketch the way back to the brick opening on your slate (M).');}
-    if(!noticed && seesRiverOpening()){
-      noticed=true;notify('Water is pouring through this break. This is what flooded the well. Photograph it from outside.');
+    if(!reached && site.inside(camera)){reached=true;if(!survey.charted)notify(site.fieldNote);}
+    const subject=visibleSubject();
+    if(subject && !noticed.has(subject.id)){
+      noticed.add(subject.id);notify(subject.note);
     }
-    if(camera.z>93.5 && world.distance(camera,world.byId.river)<4.6){swept=.01;notify('The current has caught you.');}
+    if(siteKey==='well' && camera.z>93.5 && world.distance(camera,world.byId.river)<4.6){swept=.01;notify('The current has caught you.');}
     const depth=computer.depthAt(camera.y);
     const stroke=Math.min(1,Math.hypot(forward,strafe,lift));
     const effort=stroke*(speed>3 ? 1.9 : 1);
@@ -499,10 +531,6 @@
   document.addEventListener('visibilitychange', () => {
     if(document.hidden && active && !journal.isOpen()) show('pause');
   });
-  canvas.addEventListener('webglcontextlost', event => {
-    event.preventDefault();useSoftware();
-    notify('Compatibility view active.');
-  });
   bindCanvas();
 
   const pad = byId('stick'), knob = pad.firstElementChild;
@@ -530,12 +558,19 @@
   }
 
   const chooser=byId('difficulty');
+  const siteChooser=byId('site');
+  for(const [id,s] of Object.entries(sites))siteChooser.add(new Option(s.name,id));
+  siteChooser.value=siteKey;
   for(const [id,settings] of Object.entries(profiles))chooser.add(new Option(settings.label,id));
   chooser.value=difficulty;
-  chooser.onchange=()=>{
-    casebooks.set(difficulty,survey);
-    difficulty=chooser.value;profile=profiles[difficulty];survey=casebooks.get(difficulty)??restore();
-    try{localStorage.setItem('donxy-dive-mode',difficulty);}catch{}
+  chooser.onchange=siteChooser.onchange=()=>{
+    casebooks.set(saveKey(),survey);
+    if(siteKey!==siteChooser.value){
+      renderer?.dispose?.();renderer=null;
+      siteKey=siteChooser.value;site=sites[siteKey];world=getWorld();subjects=getSubjects();
+    }
+    difficulty=chooser.value;profile=getProfile();survey=casebooks.get(saveKey())??restore();notes=survey.notes;
+    try{localStorage.setItem('donxy-dive-mode',difficulty);localStorage.setItem('donxy-dive-site',siteKey);}catch{}
     updatePlayButton();
   };
   byId('play').onclick = () => show(survey.complete?'ending':'brief');

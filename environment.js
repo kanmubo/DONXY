@@ -1,13 +1,13 @@
 'use strict';
 window.CaveEnvironment = (() => {
-  const world=window.SurveyWorld;
   const maxVisible=12;
-  function create(collapsed,siltScale=1){
-    return {age:collapsed?12:-1,siltScale,clouds:[],emission:0,silt:0,warned:false,dry:false,
+  function create(collapsed,siltScale=1,world=window.SurveyWorld){
+    return {world,age:collapsed&&world.rockfall?12:-1,siltScale,clouds:[],emission:0,silt:0,warned:false,dry:false,
       last:null,probe:null,confined:false,kickSide:1};
   }
 
   function addCloud(env,x,y,z,mass,radius,eddy=false){
+    const world=env.world;
     const nearby=env.clouds.find(c=>c.eddy===eddy && world.distance(c,{x,y,z})<(eddy?.44:1.12) &&
       world.clearance((c.x+x)*.5,(c.y+y)*.5,(c.z+z)*.5)>.05);
     mass*=env.siltScale;
@@ -22,7 +22,7 @@ window.CaveEnvironment = (() => {
   // water before its first opaque surface contributes to extinction.
   function visibleClouds(clouds,p){
     const cp=Math.cos(p.pitch),fx=Math.sin(p.yaw)*cp,fy=Math.sin(p.pitch),fz=Math.cos(p.yaw)*cp;
-    const range=c=>world.distance(c,p)-c.extent;
+    const range=c=>Math.hypot(c.x-p.x,c.y-p.y,c.z-p.z)-c.extent;
     return clouds.filter(c=>range(c)<21 && (c.x-p.x)*fx+(c.cy-p.y)*fy+(c.z-p.z)*fz>=-c.extent)
       .sort((a,b)=>range(a)-range(b)).slice(0,maxVisible);
   }
@@ -37,10 +37,11 @@ window.CaveEnvironment = (() => {
   }
 
   function update(env,p,effort,dt,onEvent){
+    const world=env.world;
     const wasDry=env.dry;
     env.dry=world.dryPocket(p);
     if(wasDry!==env.dry)onEvent(env.dry?'air':'submerge');
-    const fallDistance=world.distance(p,world.rockfall);
+    const fallDistance=world.rockfall?world.distance(p,world.rockfall):Infinity;
     if(env.age<0 && !env.warned && fallDistance<9.2){env.warned=true;onEvent('grit');}
     if(env.age<0 && fallDistance<4.95){env.age=0;onEvent('fall');}
     if(env.age>=0){
