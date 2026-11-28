@@ -25,14 +25,15 @@
   function getSubjects(){return world.subjects||site.subjects.map(s=>({...s,aim:world.byId[s.station]}));}
   function getProfile(){return difficulty==='hard'&&site.hardTank?{...profiles.hard,tank:site.hardTank}:profiles[difficulty];}
   const saveKey=()=>siteKey==='well'?(difficulty==='medium'?baseSaveKey:baseSaveKey+'-'+difficulty):'donxy-site-'+siteKey+'-'+difficulty;
-  const fresh=()=>({terrainVersion:3,dives:0,lines:[],notes:[],charted:false,complete:false,photo:'',collapsed:false});
+  const terrainVersion=()=>site.scene?4:3;
+  const fresh=()=>({terrainVersion:terrainVersion(),dives:0,lines:[],notes:[],charted:false,complete:false,photo:'',collapsed:false});
   function restore(){
     try{
       const saved=localStorage.getItem(saveKey());
       const legacy=!saved && siteKey==='well' && difficulty==='medium'?localStorage.getItem('donxy-well-fracture-survey'):null;
       const previous=JSON.parse(saved||legacy||'null');
       if(!previous)return fresh();
-      if(saved && previous.terrainVersion===3)return {...fresh(),...previous};
+      if(saved && previous.terrainVersion===terrainVersion())return {...fresh(),...previous};
       // Import the old field book and the spans that still have real tie-offs.
       const lines=[];
       for(const run of previous.lines){
@@ -47,7 +48,7 @@
           chain.points.push(p);chain.roots.push(root);
         }
       }
-      if(saved)return {...fresh(),...previous,terrainVersion:3,lines};
+      if(saved)return {...fresh(),...previous,terrainVersion:terrainVersion(),lines};
       return {...fresh(),dives:previous.dives,notes:previous.notes,charted:previous.charted,collapsed:previous.collapsed,lines};
     }catch{return fresh();}
   }

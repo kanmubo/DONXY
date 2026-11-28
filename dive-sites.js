@@ -15,7 +15,7 @@ window.DiveSites = {
       note:'Water is pouring through this break. This is what flooded the well. Photograph it from outside.'}]
   },
   sound: {
-    name:'Kelp Sound', scene:1, launch:[0,1.82,-4.32,-.239], splash:[0,-.9,.72], exitRadius:3.1, hardTank:104,
+    name:'Kelp Sound', scene:1, launch:[0,1.82,-4.32,-.239], splash:[0,-.9,.72], exitRadius:3.1, hardTank:93,
     intro:['The last recording from North Skerry ends with a knock, then hours of shrimp clicks. The yellow hydrophone vanished in the winter swell.',
       'The skipper brings you in over the kelp. “We heard it from under that headland. I want to see where it landed.”'],
     start:'Board the skiff', revisit:'Return to the skiff', jump:'Roll off the skiff', exit:'Board the skiff and report',
@@ -51,7 +51,7 @@ window.DiveSites = {
     deposits:['pebbles','step','spur'], pocket:{x:-24,y:-10.25,z:56,r:2.85}
   },
   rift: {
-    name:'Blueglass Rift', scene:2, launch:[0,1.82,-4.32,-.239], splash:[0,-.9,.72], exitRadius:3, hardTank:86,
+    name:'Blueglass Rift', scene:2, launch:[0,1.82,-4.32,-.239], splash:[0,-.9,.72], exitRadius:3, hardTank:107,
     intro:['A glacier has folded an old ash layer back on itself. The same black stripe appears twice in a core drilled beside the melt pool.',
       'The field team needs photographs of the two exposed faces, one high and one deep, to put the core in order.'],
     start:'Walk onto the ice', revisit:'Return to the ice camp', jump:'Enter the melt pool', exit:'Climb onto the ice and report',
@@ -90,7 +90,7 @@ window.DiveSites = {
     deposits:['lowerHinge','deepFace']
   },
   cinder: {
-    name:'Cinder Lake', scene:3, launch:[0,1.82,-4.32,-.239], splash:[0,-.9,.72], exitRadius:3, hardTank:84,
+    name:'Cinder Lake', scene:3, launch:[0,1.82,-4.32,-.239], splash:[0,-.9,.72], exitRadius:3, hardTank:90,
     intro:['When the crater lake fell, a ledge of black glass appeared at the landing. Underwater it splits into two old lava tubes.',
       'One tube once spilled into the other. Bring the observatory a photograph of the frozen lavafall that joins the two floors.'],
     start:'Walk to the landing', revisit:'Return to the crater lake', jump:'Step into the crater lake', exit:'Climb onto the landing',

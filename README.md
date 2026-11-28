@@ -33,3 +33,5 @@ Download or clone the repository and open `index.html` in a desktop browser. The
 The cave walls use the CC0 rock material “Quarry Wall 02” by Dimitrios Savva. [Poly Haven](https://polyhaven.com/a/quarry_wall_02)
 
 The sites are fictional. The kelp holdfasts and blades in the sunlit approach draw on NOAA’s descriptions of kelp forests. The glacial ash and cooled lava drips draw on examples from the USGS and the National Park Service. [NOAA](https://sanctuaries.noaa.gov/visit/ecosystems/kelpdesc.html) · [USGS](https://eros.usgs.gov/media-gallery/image-of-the-week/icelands-ice-caps) · [NPS](https://home.nps.gov/subjects/caves/lava-caves-or-tubes.htm)
+
+The sea galleries borrow undercut beds and intersecting joints from [Apostle Islands sandstone caves](https://www.nps.gov/apis/learn/nature/caves.htm). The offset lower ice slots draw on the surveyed passages in [Benn et al.](https://tc.copernicus.org/articles/11/2247/2017/). The basalt benches and broken lining plates draw on [lava tube formation photographs](https://www.vulcanospeleology.org/sym10/ISV10x1.pdf) and the [National Speleological Society’s lining gallery](https://caves.org/virtualcave/linings/).

@@ -614,6 +614,11 @@
           float windowLight=smoothstep(.58,.82,v.y);
           col=mix(col,cave?vec3(.06,.07,.06):mix(vec3(.07,.30,.34),vec3(.62,.88,.89),windowLight),cave?.35:.76);
         }
+        if(!cave && siteType>.5 && eye.y<P.y){
+          float transmission=exp(-d*.081);
+          col=mix(waterFog(v),col,transmission);
+          gl_FragColor=vec4(col,1.-.20*transmission);return;
+        }
         if(cave)col*=.025+.975*exposure;
         gl_FragColor=vec4(col,(cave?.25:.32)+fres*.57);return;
       }
@@ -647,9 +652,10 @@
           bump+=w.x*vec3(0.,nx.y,nx.x)+w.y*vec3(ny.x,0.,ny.y)+w.z*vec3(nz.x,nz.y,0.);
         }
         if(siteType<1.5){
-          float bed=P.y*1.18+.17*P.x-.14*P.z+.51*coarse+.085*fine;
+          float bed=P.y+.17*P.x-.12*P.z+.24*(coarse-.5);
+          bed=.55*bed+.34*sin(.86*bed)+.17*sin(1.77*bed)+.045*fine;
           float stratum=1.-smoothstep(.022,.14,abs(fract(bed)-.5));
-          albedo=mix(vec3(.16,.21,.20),vec3(.69,.68,.51),clamp(.84*grain+.32*coarse+.22*fine,0.,1.))*(1.-.29*stratum);
+          albedo=mix(vec3(.16,.21,.20),vec3(.69,.68,.51),clamp(.84*grain+.32*coarse+.22*fine,0.,1.))*(1.-(.12+.20*coarse)*stratum);
           float washed=(1.-smoothstep(.0,1.3,abs(P.y+.12)))*smoothstep(.16,.72,coarse+fine*.38);
           albedo=mix(albedo,vec3(.115,.146,.094),washed*.77);
           float algae=smoothstep(-1.3,.2,P.y-shelf)*smoothstep(-.24,.75,n.y)*(1.-smoothstep(-.22,.92,P.y))*smoothstep(.32,.70,coarse+.27*fine);
@@ -662,7 +668,7 @@
           float thread=1.-smoothstep(.012,.11,abs(fract(fold)-.5));
           float drawn=g(vec2((P.x+P.z)*.075+fold*.24,fold*1.15));
           albedo=mix(vec3(.066,.27,.42),vec3(.40,.73,.80),.23+.47*coarse+.24*drawn);
-          albedo+=vec3(.13,.16,.17)*thread*(.36+.75*drawn);
+          albedo+=vec3(.13,.16,.17)*thread*smoothstep(.22,.74,drawn);
           // Small lenses of trapped air follow the folded layers only in patches.
           vec2 plane=abs(n.y)>.77?P.xz:abs(n.x)>abs(n.z)?P.zy:P.xy;
           vec2 cell=plane*vec2(6.2,8.5)+.27*coarse,bin=floor(cell);
@@ -681,7 +687,7 @@
           albedo=mix(albedo,vec3(.078,.11,.14)*(.56+fine),span*ash);
           float snow=airside*smoothstep(-.06,.74,geometric.y+coarse*.32);
           albedo=mix(albedo,vec3(.84,.91,.94)*(.87+.18*mineral),snow);
-          bump*=.36;roughness=.22+.44*snow;wetRock=1.84;
+          bump*=.13+.14*drawn;roughness=.22+.44*snow;wetRock=1.84;
         }else{
           float run=P.z*.66+P.x*.37;
           float rope=sin(P.y*11.0+run*2.8+2.4*sin(P.x*.69+P.z*.47)+coarse*4.);

@@ -111,22 +111,12 @@ window.ExpeditionScenery = {
         for(let k=0;k<4;k++)quad(foot[k],foot[(k+1)%4],face[(k+1)%4],face[k],56);
         quad(...face,58);
       }
-      // Short scalloped ice ribs grow out of the underside, grouped at bends.
-      for(const id of ['under','hinge','loft','chandelier','mirrorRoom','moulin','lower','deepFace']){
-        const n=world.byId[id];
-        for(let j=0;j<15;j++){
-          const x=n.x+(rand()-.5)*4.5,z=n.z+(rand()-.5)*3.9;
-          const hit=wallPoint([x,n.y,z],[0,1,0],field,9);if(!hit)continue;
-          const h=.22+rand()*.73,w=.11+rand()*.24;
-          tube([[x,hit[1]+.19,z],[x+.10,hit[1]-.24*h,z+.02],[x+.15,hit[1]-h,z-.05]],[w,w*.82,.017],6,56);
-        }
-      }
     }else{
       for(const x of [-1.12,1.12]){
         tube([[x,.37,-6.5],[x,1.27,-6.5],[x,1.27,-2.8],[x,.37,-2.8]],[.044,.044,.044,.044],8,48);
       }
-      // Accreted lava drips and a knotted skin on the frozen fall.
-      for(const id of ['upper','trough','drum','blister','low','sump','turn']){
+      // Localised patches where molten lining dripped from a low ceiling.
+      for(const id of ['blister','low','turn']){
         const n=world.byId[id];
         for(let j=0;j<12;j++){
           const x=n.x+(rand()-.5)*4.6,z=n.z+(rand()-.5)*4.3;
