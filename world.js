@@ -100,8 +100,9 @@ window.SurveyWorld = (() => {
     chain.push(to);edges.splice(i,1,...chain.slice(1).map((n,j)=>[chain[j],n]));
   }
   const hidden = new Set(('entry jamb hinge flake cleft underlip spall siltPlug slotHigh slotTurn slotLow blindFlake blindToe apron sunBench upperLip shelf overlook alcove slot turn squeeze lip vault dome notch rift rising bellRoom archway ankle pothole moon rill narrows rake cathedral flute chimney springHall seam oxbow blind siltMouth siltBed siltHook siltTail pinch sill saddle eastBlind').split(' '));
-  const pocket = {x:-22,y:-8,z:53,r:5.6};
-  const inPocket = p => Math.hypot(p.x-pocket.x,p.z-pocket.z)<pocket.r && p.y>pocket.y-5;
+  // The rim and upper cap are buried in solid rock all around the air bell.
+  const pocket = {x:-22,y:-8,z:53,r:8,top:-6};
+  const inPocket = p => Math.hypot(p.x-pocket.x,p.z-pocket.z)<pocket.r && p.y>pocket.y-5 && p.y<pocket.top;
   const dryPocket = p => inPocket(p) && p.y>=pocket.y;
   const edgeKey = (a,b)=>a<b?a+'|'+b:b+'|'+a;
   const edgeKeys = new Set(edges.map(([a,b])=>edgeKey(a,b)));

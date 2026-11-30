@@ -1,7 +1,7 @@
 // Run with node tests/sites.cjs. Use the game's real rock, swimming and gas rules.
 const assert=require('node:assert/strict');
 global.window=global;
-for(const file of ['geology','dive-sites','site-world','dive'])require('../'+file+'.js');
+for(const file of ['geology','world','dive-sites','site-world','dive','survey-marks'])require('../'+file+'.js');
 
 function shortestRoute(world,from,to){
   const distances=new Map([[from,0]]),parent=new Map(),visited=new Set();
@@ -32,8 +32,18 @@ function checkGeometry(world){
   }
 }
 
-for(const site of Object.values(DiveSites).filter(s=>s.scene)){
-  const world=ExpeditionWorld.create(site),dt=.05,player={...world.byId.pool};
+for(const [siteKey,site] of Object.entries(DiveSites)){
+  const world=site.scene?ExpeditionWorld.create(site):SurveyWorld;
+  const {prefix,stations}=SurveyMarks[siteKey];
+  for(const [i,id] of stations.entries()){
+    const station=world.byId[id];
+    assert.ok(station,'Missing map reference '+id);
+    const ref=SurveyMarks.nearest(siteKey,world,station);
+    assert.equal(ref.code,prefix+String(i+1).padStart(2,'0'));
+    assert.equal(ref.distance,0);
+  }
+  if(!site.scene)continue;
+  const dt=.05,player={...world.byId.pool};
   const dive=DiveComputer.newDive({tank:site.hardTank});
   checkGeometry(world);
   function step(effort){
@@ -66,6 +76,10 @@ for(const site of Object.values(DiveSites).filter(s=>s.scene)){
     if(stops[i]!=='pool'){
       const target=world.subjects[i-1];
       assert.ok(world.distance(player,target.aim)<target.range,'Photo out of range');
+      if(target.id==='upperAsh'||target.id==='lowerAsh'){
+        const pitch=Math.atan2(target.aim.y-player.y,Math.hypot(target.aim.x-player.x,target.aim.z-player.z));
+        assert.ok((target.id==='upperAsh'?pitch:-pitch)>Math.PI/5,'Ash exposure must be above or below eye level');
+      }
       for(let j=1;j<50;j++){
         const t=j/50,p=target.aim;
         assert.ok(world.clearance(player.x+(p.x-player.x)*t,player.y+(p.y-player.y)*t,player.z+(p.z-player.z)*t)>0,'Photo behind rock');

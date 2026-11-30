@@ -3,7 +3,7 @@
 // Routes share a station only where the passages actually meet.
 window.DiveSites = {
   well: {
-    name:'Village Well', scene:0, launch:[0,2.2,-4.42,-.36], splash:[0,-.9,-2], exitRadius:1.6,
+    name:'Village Well', scene:0, terrainVersion:3, launch:[0,2.2,-4.42,-.36], splash:[0,-.9,-2], exitRadius:1.6,
     intro:['By dawn, water from the village well had reached the kitchen steps. It hadn’t rained in twelve days.',
       '“I drew a bucket here yesterday,” the miller says. “Today I can hear a river. Will you go down and look?”'],
     start:'Walk to the well', revisit:'Return to the well', jump:'Jump into the well', exit:'Climb out and report',
@@ -15,7 +15,7 @@ window.DiveSites = {
       note:'Water is pouring through this break. This is what flooded the well. Photograph it from outside.'}]
   },
   sound: {
-    name:'Kelp Sound', scene:1, launch:[0,1.82,-4.32,-.239], splash:[0,-.9,.72], exitRadius:3.1, hardTank:93,
+    name:'Kelp Sound', scene:1, terrainVersion:6, launch:[.84,1.79,-4.94,-.21], splash:[0,-.9,.72], exitRadius:3.1, hardTank:114,
     intro:['The last recording from North Skerry ends with a knock, then hours of shrimp clicks. The yellow hydrophone vanished in the winter swell.',
       'The skipper brings you in over the kelp. “We heard it from under that headland. I want to see where it landed.”'],
     start:'Board the skiff', revisit:'Return to the skiff', jump:'Roll off the skiff', exit:'Board the skiff and report',
@@ -33,8 +33,11 @@ window.DiveSites = {
     stations:[
       ['pool',0,-.9,.72,2,2],['kelp',-.5,-5.2,4,3,2],['gut',-1,-7.2,11,3.6,2.1],['arch',-3,-9.8,18,2.6,1.7],
       ['fan',-10,-12.8,23,2.3,1.5],['blade',-17,-15,30,1.25,.85],['narrows',-19,-17.6,36,1.15,.83],
-      ['nave',-13,-19,46,3.2,2.4],['step',-8,-21.5,52,2.3,1.4],['sleeve',-3,-23.2,55,.94,1.4],
-      ['fork',4,-25.4,57,2,1.6],['shelf',9,-26,64,2.2,1.4],['notch',11,-27.8,67,1.36,.94],
+      ['nave',-13,-19,46,3.2,2.4],['step',-8,-21.5,52,2.3,1.4],['sleeve',-3,-23.2,55,1.81,1.16],
+      ['fork',5.5,-25.4,59.2,2,1.6],['shelf',9,-26,64,2.2,1.4],['notch',11,-27.8,67,1.36,.94],
+      ['barTip',2.1,-23.9,55.8,.20,.13],['roofLip',-2.7,-22.6,56.9,1.02,.78],
+      ['roofKey',-3.35,-18.4,57.95,.88,.80],['hangingBed',-2.2,-17.2,60.1,1.26,.87],
+      ['highRun',2.55,-19.25,62.7,1.75,1.16],
       ['sounder',7,-29.8,74,1.7,1.35],['cradle',12,-30.6,80,2.1,1.7],
       ['eastMouth',9,-8.5,11,2,1.35],['window',16,-12,21,2.6,1.55],['meander',14,-15.3,32,2.4,1.6],
       ['rib',4,-18.5,38,1.5,1.0],['mid',-3,-19,44,2.2,1.7],
@@ -42,26 +45,29 @@ window.DiveSites = {
       ['upper',-21,-15,48,1.7,1.3],['dome',-24,-12.3,56,2.6,2.3],
       ['west',-20,-21,56,1.5,1.05],['tail',-25,-21.5,63,.12,.08],
       ['spur',1,-24.7,68,1.4,.85],['shingle',-5,-25,72,.11,.09],
-      ['pocketBend',17,-25.2,57,1.35,1.85],['back',19,-27.8,68,1.3,.91]
+      ['pocketBend',17,-25.2,57,1.35,1.85],['back',19,-27.8,68,1.3,.91],
+      ['shingleLip',29.2,-14.88,25.05,1.08,.69],['leeNotch',29.5,-15.68,27.64,1.03,.73],
+      ['backwash',26.0,-17.04,32.1,1.7,.96],['scour',20.9,-16.35,35.8,1.97,1.18]
     ],
-    routes:['pool kelp gut arch fan blade narrows nave step sleeve fork shelf notch sounder cradle',
+    routes:['pool kelp gut arch fan blade narrows nave step sleeve barTip','fork shelf notch sounder cradle',
       'kelp eastMouth window meander rib mid nave','window pebbles end','nave upper dome','nave west tail',
-      'fork spur shingle','shelf pocketBend back sounder'],
+      'fork spur shingle','shelf pocketBend back sounder','pebbles shingleLip leeNotch backwash scour meander',
+      'sleeve roofLip roofKey hangingBed highRun fork'],
     rooms:[['arch',5.7,2.9,4.8,.5],['nave',7.5,3.6,6.2,-.35],['dome',4.6,4.5,4.8,.3],['cradle',4,2.2,4.5,.6],['window',4.2,2.3,3.1,1]],
-    deposits:['pebbles','step','spur'], pocket:{x:-24,y:-10.25,z:56,r:2.85}
+    deposits:['pebbles','step','spur'], pocket:{x:-24,y:-10.25,z:56,r:10,top:-6}
   },
   rift: {
-    name:'Blueglass Rift', scene:2, launch:[0,1.82,-4.32,-.239], splash:[0,-.9,.72], exitRadius:3, hardTank:107,
+    name:'Blueglass Rift', scene:2, terrainVersion:5, launch:[-3.08,2.34,-3.07,-.38], splash:[0,-.9,.72], exitRadius:3, hardTank:107,
     intro:['A glacier has folded an old ash layer back on itself. The same black stripe appears twice in a core drilled beside the melt pool.',
       'The field team needs photographs of the two exposed faces, one high and one deep, to put the core in order.'],
-    start:'Walk onto the ice', revisit:'Return to the ice camp', jump:'Enter the melt pool', exit:'Climb onto the ice and report',
+    start:'Walk onto the ice', revisit:'Return to the ice camp', jump:'Slide off the ice shelf', exit:'Climb onto the ice and report',
     anchor:'orange mooring post', submerged:'Blue ribs continue beneath the ice shelf.', explore:'Map the flooded crevasse', investigate:'Record both ash faces',
     fieldNote:'A blue fin divides the rift. Mark the high and low passages separately on the slate (M).',
     takeHome:'Bring the pair back to camp', filed:'Entered in the glacier field book', returnTo:'ice camp',
     inside:p=>p.z>11 && p.y<-6, insideLine:p=>p[2]>4 && p[1]<-2,
-    subjects:[{id:'upperAsh',station:'upperFace',direction:[-.86,.04,.50],label:'Upper ash face',action:'Photograph the upper ash face',range:4.2,
+    subjects:[{id:'upperAsh',station:'upperFace',direction:[-.67,.85,.34],label:'Upper ash face',action:'Photograph the upper ash face',range:4.2,
       note:'Two black seams pinch together at the upper fold. Frame the striped face.'},
-      {id:'lowerAsh',station:'deepFace',direction:[.80,-.06,.60],label:'Lower ash face',action:'Photograph the lower ash face',range:4.2,
+      {id:'lowerAsh',station:'deepFace',direction:[.70,-.76,.44],label:'Lower ash face',action:'Photograph the lower ash face',range:4.2,
       note:'The ash seam curls up through the deep blue ice. Photograph this side of the fold.'}],
     pages:{
       brief:['The folded core','The upper and lower galleries each expose a black double seam. Photograph both faces and sketch their relation. You can bring one plate back and make a second dive for the other.'],
@@ -80,21 +86,23 @@ window.DiveSites = {
       ['side',1,-14.8,26,1.2,2.3],['mirrorRoom',9,-16,33,2.4,2.7],
       ['buried',14,-20,38,.15,.10],['chandelier',-31,-9.2,34,1.7,2.9],
       ['island',8,-29.5,49,1.2,2.2],['turn',14,-34,59,1.35,1.7],
-      ['keel',-7,-37.5,66,1.05,1.7],['tip',-13,-39,69,.12,.15]
+      ['keel',-7,-37.5,66,1.05,1.7],['tip',-13,-39,69,.12,.15],
+      ['crease',-18.05,-24.16,32.85,1.05,1.0],['upfold',-18.7,-21.62,32.1,.95,1.43],
+      ['iceBalcony',-20.3,-20.1,35.9,1.24,1.85],['blueBell',-26.8,-19.84,34.8,1.69,2.1]
     ],
     routes:['pool cut under fin hinge highStep loft upperFace blueThroat moulin slot lower elbow deepFace',
       'hinge drop lowerHinge moulin','lowerHinge blind bladeTip','fin side mirrorRoom buried','loft chandelier',
-      'lower island turn elbow','deepFace keel tip'],
+      'lower island turn elbow','deepFace keel tip','blind crease upfold iceBalcony blueBell'],
     rooms:[['hinge',4.4,4.3,4,.65],['loft',4.2,3.3,5.6,-.5],['moulin',3.2,5.2,3.7,.3],['mirrorRoom',4.6,4.8,4.9,.7],
-      ['chandelier',2.8,4.2,3.4,-.3],['upperFace',3.5,3.1,3.5,-.3],['deepFace',4.1,3.5,4.0,.7]],
+      ['chandelier',2.8,4.2,3.4,-.3],['upperFace',3.5,3.1,3.5,-.3],['deepFace',4.1,3.5,4.0,.7],['blueBell',2.1,2.7,3.4,-.69]],
     deposits:['lowerHinge','deepFace']
   },
   cinder: {
-    name:'Cinder Lake', scene:3, launch:[0,1.82,-4.32,-.239], splash:[0,-.9,.72], exitRadius:3, hardTank:90,
+    name:'Cinder Lake', scene:3, terrainVersion:6, launch:[3.48,2.66,-3.81,-.35], splash:[0,-.9,.72], exitRadius:3, hardTank:121,
     intro:['When the crater lake fell, a ledge of black glass appeared at the landing. Underwater it splits into two old lava tubes.',
       'One tube once spilled into the other. Bring the observatory a photograph of the frozen lavafall that joins the two floors.'],
-    start:'Walk to the landing', revisit:'Return to the crater lake', jump:'Step into the crater lake', exit:'Climb onto the landing',
-    anchor:'landing post', submerged:'Two flow ledges run under the black rim of the lake.', explore:'Trace the flooded lava tubes', investigate:'Locate the frozen lavafall',
+    start:'Walk onto the basalt steps', revisit:'Return to the crater lake', jump:'Step off the lava ledge', exit:'Climb the basalt steps',
+    anchor:'gauge post', submerged:'Two flow ledges run under the black rim of the lake.', explore:'Trace the flooded lava tubes', investigate:'Locate the frozen lavafall',
     fieldNote:'A stranded flow ledge runs along the wall. Mark its height on the slate (M).',
     takeHome:'Return to the landing', filed:'Filed at the caldera observatory', returnTo:'the observatory',
     inside:p=>p.z>9 && p.y<-6, insideLine:p=>p[2]>4 && p[1]<-2,
@@ -110,16 +118,22 @@ window.DiveSites = {
       ['upper',-4,-11,20,3.5,2.1],['saddle',-13,-13.6,27,2.6,1.9],['trough',-23,-16.2,30,3,1.7],
       ['drum',-28,-17.8,42,3.2,2.6],['chimney',-23,-21.8,50,1.35,1.8],
       ['throat',-19,-26.4,48,.94,1.2],['low',-14,-30.5,42,2.3,1.65],['underpass',-13,-32.5,27,2.4,1.8],
-      ['levee',-7,-34.2,22,1.8,1.4],['rail',2,-33.6,22,1.35,.94],['turn',7,-35.2,28,2.7,1.9],
+      ['levee',-7,-34.2,22,1.8,1.4],['rail',2,-33.6,22,1.35,.94],['turn',8.4,-29.15,27.6,2.7,1.9],
       ['apron',4,-36.2,35,2.7,2.4],
+      ['spillHall',13.2,-28.8,32.2,2.3,1.58],['clinkerEnd',17.1,-28.4,33.0,.16,.13],
+      ['scoriaShelf',12.65,-29.35,34.65,1.28,.91],['toeUndercut',10.1,-30.7,35.1,1.08,.82],
+      ['floorJoint',10.4,-35.75,35.45,1.04,.95],['lowerToe',9.45,-37.0,37.05,1.26,1.11],
       ['horn',-32,-15.3,27,1.65,1.5],['blister',-39,-13.8,22,2.4,2.1],
       ['shelf',-28,-18,52,1.8,1.2],['blind',-35,-20,61,.09,.11],
       ['gallery',5,-13,19,2.2,1.7],['ropeBed',13,-17.8,24,1.85,1.25],['neck',19,-22.6,33,.91,.86],
-      ['sump',20,-27,45,2.1,1.7],['lowDoor',13,-31.3,47,.88,1.1],['back',8,-34.7,43,1.9,1.55],
-      ['thimble',-22,-30.4,25,1.75,1.2],['pinch',-26,-31,18,.10,.14]
+      ['sump',20,-27,45,2.1,1.7],['lowDoor',13,-31.3,47,.88,1.1],['back',13.5,-29.3,41.2,1.9,1.55],
+      ['thimble',-22,-30.4,25,1.75,1.2],['pinch',-26,-31,18,.10,.14],
+      ['crustLip',-23.8,-30.65,21.82,1.0,.76],['toeSlot',-26.55,-31.28,22.1,1.15,.71],
+      ['gutter',-29.4,-32.68,27.8,1.38,.99],['sideTube',-26.8,-31.86,34.4,1.74,1.38]
     ],
-    routes:['pool scree lip upper saddle trough drum chimney throat low underpass levee rail turn apron',
-      'trough horn blister','drum shelf blind','upper gallery ropeBed neck sump lowDoor back apron','underpass thimble pinch'],
+    routes:['pool scree lip upper saddle trough drum chimney throat low underpass levee rail turn spillHall',
+      'trough horn blister','drum shelf blind','upper gallery ropeBed neck sump lowDoor back spillHall','underpass thimble pinch',
+      'thimble crustLip toeSlot gutter sideTube low','spillHall clinkerEnd','spillHall scoriaShelf toeUndercut floorJoint lowerToe apron'],
     rooms:[['upper',5.4,3,4.6,-.5],['drum',6.7,3.6,5.4,.25],['blister',4.1,3.5,4.1,.5],
       ['sump',4.9,2.5,4.6,-.6],['underpass',4.2,2.4,5.3,.5],['apron',5,3.7,4.8,-.70]],
     deposits:['scree','sump','underpass']

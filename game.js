@@ -25,15 +25,14 @@
   function getSubjects(){return world.subjects||site.subjects.map(s=>({...s,aim:world.byId[s.station]}));}
   function getProfile(){return difficulty==='hard'&&site.hardTank?{...profiles.hard,tank:site.hardTank}:profiles[difficulty];}
   const saveKey=()=>siteKey==='well'?(difficulty==='medium'?baseSaveKey:baseSaveKey+'-'+difficulty):'donxy-site-'+siteKey+'-'+difficulty;
-  const terrainVersion=()=>site.scene?4:3;
-  const fresh=()=>({terrainVersion:terrainVersion(),dives:0,lines:[],notes:[],charted:false,complete:false,photo:'',collapsed:false});
+  const fresh=()=>({terrainVersion:site.terrainVersion,dives:0,lines:[],notes:[],charted:false,complete:false,photo:'',collapsed:false});
   function restore(){
     try{
       const saved=localStorage.getItem(saveKey());
       const legacy=!saved && siteKey==='well' && difficulty==='medium'?localStorage.getItem('donxy-well-fracture-survey'):null;
       const previous=JSON.parse(saved||legacy||'null');
       if(!previous)return fresh();
-      if(saved && previous.terrainVersion===terrainVersion())return {...fresh(),...previous};
+      if(saved && previous.terrainVersion===site.terrainVersion)return {...fresh(),...previous};
       // Import the old field book and the spans that still have real tie-offs.
       const lines=[];
       for(const run of previous.lines){
@@ -48,7 +47,7 @@
           chain.points.push(p);chain.roots.push(root);
         }
       }
-      if(saved)return {...fresh(),...previous,terrainVersion:terrainVersion(),lines};
+      if(saved)return {...fresh(),...previous,terrainVersion:site.terrainVersion,lines};
       return {...fresh(),dives:previous.dives,notes:previous.notes,charted:previous.charted,collapsed:previous.collapsed,lines};
     }catch{return fresh();}
   }
@@ -217,7 +216,8 @@
 
   function show(view){
     keys.clear();stickX=stickY=0;
-    journal.open(view,{notes,profile,difficulty,site,photo:survey.photo,plates:survey.plates,dives:survey.dives,explored:survey.explored,laid:survey.lines.some(run=>run.points.some(site.insideLine)),reading:'Depth '+Math.max(0,-camera.y).toFixed(1)+' m · Bearing '+((Math.round(camera.yaw*180/Math.PI)%360+360)%360)+'°'},action=>{
+    const mapRef=view==='pause'?SurveyMarks.nearest(siteKey,world,camera):null;
+    journal.open(view,{notes,profile,difficulty,site,mapRef,photo:survey.photo,plates:survey.plates,dives:survey.dives,explored:survey.explored,laid:survey.lines.some(run=>run.points.some(site.insideLine)),reading:'Depth '+Math.max(0,-camera.y).toFixed(1)+' m · Bearing '+((Math.round(camera.yaw*180/Math.PI)%360+360)%360)+'°'},action=>{
       if(action==='start')return startDive();
       if(action==='guide')return show('guide');
       if(action==='discard'){active=false;return show('failed');}
@@ -288,9 +288,10 @@
     camera.lines=lines;camera.lineVersion=(camera.lineVersion||0)+1;lineUI();
     environment=CaveEnvironment.create(survey.collapsed,profile.silt,world);
     lampTimer=difficulty==='hard'?nextLampDip():Infinity;
-    Object.assign(camera,{silt:0,clouds:[],dryPocket:false,collapse:environment.age,lampPower:profile.lamp});
+    Object.assign(camera,{observer:difficulty==='observer',silt:0,clouds:[],flakes:environment.flakes,dryPocket:false,collapse:environment.age,lampPower:profile.lamp});
     const [x,y,z,pitch]=site.launch;
-    Object.assign(camera,{x,y,z,pitch,yaw:0,time:0,torch:true});
+    const yaw=site.scene?Math.atan2(-x,-1.65-z):0;
+    Object.assign(camera,{x,y,z,pitch,yaw,time:0,torch:true});
     byId('torch-btn').setAttribute('aria-pressed','true');
     toggleWatch(false);
     soundscape();audio?.resume().catch(()=>{});audioLevel();
@@ -439,9 +440,14 @@
     turn((held('ArrowRight')-held('ArrowLeft'))*dt*1.65,(held('ArrowUp')-held('ArrowDown'))*dt*1.4);
     if(phase==='bank')return 0;
     if(phase==='jump'){
-      jump=Math.min(1,jump+dt/.92);
+      const duration=site.scene===2?1.38:site.scene===3?1.15:.92;
+      jump=Math.min(1,jump+dt/duration);
+      camera.x=site.launch[0]+(site.splash[0]-site.launch[0])*jump;
+      if(site.scene===1)camera.x+=.65*Math.sin(Math.PI*jump); // Roll past the bow fitting.
       camera.z=site.launch[2]+(site.splash[2]-site.launch[2])*jump;
-      camera.y=site.launch[1]+.56*Math.sin(Math.PI*jump)+(site.splash[1]-site.launch[1])*jump*jump;
+      const drop=site.scene===2?jump*(.55+.45*jump):jump*jump;
+      const lift=site.scene===2?.04:site.scene===3?.21:.56;
+      camera.y=site.launch[1]+lift*Math.sin(Math.PI*jump)+(site.splash[1]-site.launch[1])*drop;
       if(jump===1){phase='water';splashSound(true);notify(site.submerged);}
       return Math.max(0,-camera.y);
     }
@@ -453,9 +459,9 @@
     const sp=Math.sin(camera.pitch), cp=Math.cos(camera.pitch);
     const dx=s*cp*forward+c*strafe,dy=sp*forward+lift,dz=c*cp*forward-s*strafe;
     const sprint=held('ShiftLeft')||held('ShiftRight');
-    const narrow=world.clearance(camera.x,camera.y,camera.z)<1.06 &&
+    const narrow=!camera.observer && world.clearance(camera.x,camera.y,camera.z)<1.06 &&
       world.hidden.has(world.nearest(camera).id);
-    const speed=narrow ? profile.squeeze : sprint ? 3.1 : 2.15;
+    const speed=narrow ? profile.squeeze : (sprint ? 3.1 : 2.15)*(profile.speedScale ?? 1);
     const distance=speed*dt/Math.max(1,Math.hypot(dx,dy,dz));
     const wasSurface = camera.y>=0;
     let vertical=dy*distance;
@@ -476,11 +482,11 @@
     if(siteKey==='well' && camera.z>93.5 && world.distance(camera,world.byId.river)<4.6){swept=.01;notify('The current has caught you.');}
     const depth=computer.depthAt(camera.y);
     const stroke=Math.min(1,Math.hypot(forward,strafe,lift));
-    const effort=stroke*(speed>3 ? 1.9 : 1);
+    const effort=stroke*(sprint && !narrow ? 1.9 : 1);
     const hadStop=dive.stop, oldBar=dive.bar;
     CaveEnvironment.update(environment,camera,stroke*(sprint?1.9:1),dt,environmentEvent);
     tickLamp(dt);
-    Object.assign(camera,{silt:environment.silt,clouds:environment.clouds,collapse:environment.age,dryPocket:environment.dry});
+    Object.assign(camera,{silt:environment.silt,clouds:environment.clouds,flakes:environment.flakes,collapse:environment.age,dryPocket:environment.dry});
     computer.step(dive,depth,effort,dt,environment.dry);
     screen.classList.toggle('inside-pocket',environment.dry);
     if(dive.stop && !hadStop) beep(400);

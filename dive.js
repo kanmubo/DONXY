@@ -4,7 +4,7 @@ window.DiveComputer = (() => {
     easy: {label:'Easy',tank:270,reel:140,lamp:1.65,silt:.50,squeeze:1.50,description:'A brighter lamp, more gas and line, and easier passage through silt and squeezes.'},
     medium: {label:'Medium',tank:185,reel:80,lamp:1,silt:1,squeeze:.92,description:'The original survey. Keep an eye on your gas, your line and the way home.'},
     hard: {label:'Hard',tank:160,reel:55,lamp:1,silt:1.55,squeeze:.92,description:'A tight gas margin, a short reel, heavier silt and an occasionally unsteady lamp.'},
-    observer: {label:'Observer',tank:Infinity,reel:Infinity,lamp:1.65,silt:1,squeeze:.92,description:'Unlimited gas and line, with a brighter lamp. Place your own hooks and explore at your pace.'}
+    observer: {label:'Observer',tank:Infinity,reel:Infinity,lamp:1.65,silt:0,speedScale:1.35,description:'Explore naturally lit caves with clear water, faster swimming through tight passages, and unlimited gas and line.'}
   };
   const stopDepth = 6;
   const depthAt = y => Math.max(0, -y);

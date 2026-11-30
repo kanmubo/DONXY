@@ -6,14 +6,18 @@ A first-person cave-diving game for the browser. Pick a dive site, place your ow
 
 ## Play locally
 
-Download or clone the repository and open `index.html` in a desktop browser. The game runs offline. The title screen lets you choose a site and play it in Easy, Medium, Hard or Observer. Each site and difficulty keeps its own survey in the current browser. Village Well uses the original casebooks.
+Download or clone the repository and open `index.html` in a desktop browser. The game runs offline. The title screen lets you choose a site and play it in Easy, Medium, Hard or Observer. Each site and difficulty keeps its own survey in the current browser. Village Well uses the original casebooks. In Observer, soft light reveals the cave even with the lamp off. Swim 35% faster, including through squeezes, in silt-free water with unlimited gas and line.
 
 | Dive site | Field assignment |
 | --- | --- |
 | Village Well | Enter the masonry shaft and investigate the flood beneath the village. |
 | Kelp Sound | Roll off a skiff, find the tide cuts under the headland and photograph a missing hydrophone. |
-| Blueglass Rift | Survey a flooded glacial crevasse. Photograph both exposures of a folded ash layer, in one dive or across two surface reports. |
-| Cinder Lake | Follow the ledges of two flooded lava tubes and locate the frozen lavafall. |
+| Blueglass Rift | Slide from a blue-ice shelf into a flooded crevasse. Photograph both exposures of a folded ash layer, in one dive or across two surface reports. |
+| Cinder Lake | Step off the crater lake’s basalt terrace, follow the ledges of two flooded lava tubes and locate the frozen lavafall. |
+
+## Numbered playtest maps
+
+The [four-site playtest atlas](playtest-maps/DONXY-四洞试玩平面图.pdf) shows passage outlines, depth profiles and photographic objectives. It reveals the routes. For a blind playthrough, open it after your dive. Press Esc or tap Pause anywhere to see the nearest location number, its distance, and your current depth and bearing. Include the number when reporting a blocked passage or a visual issue.
 
 ## Controls
 

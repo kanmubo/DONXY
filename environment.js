@@ -2,7 +2,8 @@
 window.CaveEnvironment = (() => {
   const maxVisible=12;
   function create(collapsed,siltScale=1,world=window.SurveyWorld){
-    return {world,age:collapsed&&world.rockfall?12:-1,siltScale,clouds:[],emission:0,silt:0,warned:false,dry:false,
+    const flakes=world.scene?CaveView.looseFlakes(world).map(bed=>({bed,time:-1,offset:0})): [];
+    return {world,flakes,age:collapsed&&world.rockfall?12:-1,siltScale,clouds:[],emission:0,silt:0,warned:false,dry:false,
       last:null,probe:null,confined:false,kickSide:1};
   }
 
@@ -36,22 +37,47 @@ window.CaveEnvironment = (() => {
     return b>a?c.mass*speed/r2*(b-a)*(h2-(a*a+a*b+b*b)/3):0;
   }
 
+  function updateFlakes(env,p,effort,dt){
+    for(const flake of env.flakes){
+      const bed=flake.bed;
+      if(flake.time<0){
+        if(!effort||env.dry)continue;
+        const n=env.world.byId[bed.station],dx=n.x-p.x,dy=n.y-p.y,dz=n.z-p.z;
+        const dist=Math.hypot(dx,dy,dz);
+        if(dist>4.8 || dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw)<-.10)continue;
+        // A second passage can pass very close to the release point behind a wall.
+        let exposed=true;
+        for(let t=.15;t<1;t+=.15){
+          if(env.world.clearance(p.x+dx*t,p.y+dy*t,p.z+dz*t)<.08){exposed=false;break;}
+        }
+        if(!exposed)continue;
+        flake.time=0;
+      }
+      if(flake.offset===bed.travel)continue;
+      flake.time+=dt;
+      const t=Math.min(1,Math.max(0,(flake.time-bed.delay)/bed.duration));
+      flake.offset=bed.travel*t*t*(2-t);
+    }
+  }
+
   function update(env,p,effort,dt,onEvent){
     const world=env.world;
     const wasDry=env.dry;
     env.dry=world.dryPocket(p);
     if(wasDry!==env.dry)onEvent(env.dry?'air':'submerge');
+    updateFlakes(env,p,effort,dt);
     const fallDistance=world.rockfall?world.distance(p,world.rockfall):Infinity;
     if(env.age<0 && !env.warned && fallDistance<9.2){env.warned=true;onEvent('grit');}
     if(env.age<0 && fallDistance<4.95){env.age=0;onEvent('fall');}
     if(env.age>=0){
       const previous=env.age;
       env.age=Math.min(12,env.age+dt);
-      if(previous<.8 && env.age>=.8){
+      if(env.siltScale>0 && previous<.8 && env.age>=.8){
         const f=world.rockfall;addCloud(env,f.x,f.y,f.z,1.65,3.2);
       }
     }
 
+    if(env.siltScale===0)return;
     env.emission=Math.max(0,env.emission-dt);
     const moving=env.last && world.distance(p,env.last)>.03*dt;
     if(!env.dry && p.y<0 && moving && effort>.08 && env.emission===0){

@@ -397,5 +397,5 @@ window.CaveGeology=(()=>{
     }
     return {confined,slide};
   }
-  return {build,rockNoise,movement,index};
+  return {build,rockNoise,movement,index,meshStep:.36};
 })();
